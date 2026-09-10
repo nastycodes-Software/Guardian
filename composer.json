@@ -1,0 +1,37 @@
+{
+    "name": "nastycodes/guardian",
+    "description": "Self-contained, plug-and-play security layer for PHP applications: input attack detection, behavioural threat correlation, rate limiting, proof-of-work bot challenges and automatic banning - no external services.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["security", "waf", "firewall", "rate-limit", "bot-protection", "sql-injection", "xss", "intrusion-detection"],
+    "authors": [
+        {"name": "Justin Lochner", "email": "info@nasty.codes", "role": "Author"}
+    ],
+    "require": {
+        "php": ">=8.1"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5 || ^11.5 || ^12.0",
+        "phpstan/phpstan": "^2.0"
+    },
+    "suggest": {
+        "ext-apcu": "Fastest state backend for single-server deployments",
+        "ext-pdo_sqlite": "SQLite state backend"
+    },
+    "autoload": {
+        "psr-4": {"Guardian\\": "src/"}
+    },
+    "autoload-dev": {
+        "psr-4": {"Guardian\\Tests\\": "tests/"}
+    },
+    "bin": ["bin/guardian"],
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "corpus": "php tests/corpus/evaluate.php",
+        "bench": "php bin/guardian bench"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

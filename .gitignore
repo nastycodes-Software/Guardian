@@ -1,0 +1,15 @@
+# Dependencies
+/vendor/
+composer.lock
+
+# Runtime data (bans, client state, logs, generated secret) - never commit
+/var/*
+!/var/.gitkeep
+
+# Local configuration (may contain the HMAC secret)
+/config/guardian.php
+
+# Tooling caches
+/.phpunit.cache/
+/.phpunit.result.cache
+/build/
