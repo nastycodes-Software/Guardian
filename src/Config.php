@@ -117,7 +117,7 @@ final class Config
 
             // Where state, bans, logs and the generated secret live. null = <guardian>/var
             'storage' => [
-                'driver' => 'file',        // file | sqlite | apcu | memory
+                'driver' => 'auto',        // auto (sqlite if pdo_sqlite, else file) | sqlite | file | apcu | memory
                 'path' => null,
                 'gc_probability' => 0.001, // chance per request to purge expired state files
             ],
@@ -289,7 +289,7 @@ final class Config
         if ($d < 1 || $d > 32) {
             throw new \InvalidArgumentException('Guardian: challenge.difficulty must be between 1 and 32');
         }
-        if (!in_array($this->data['storage']['driver'], ['file', 'sqlite', 'apcu', 'memory'], true)) {
+        if (!in_array($this->data['storage']['driver'], ['auto', 'file', 'sqlite', 'apcu', 'memory'], true)) {
             throw new \InvalidArgumentException("Guardian: unknown storage driver '{$this->data['storage']['driver']}'");
         }
         foreach (['allow', 'deny'] as $list) {
