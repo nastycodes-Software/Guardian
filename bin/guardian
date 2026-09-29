@@ -1,0 +1,25 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+$autoloaders = [
+    __DIR__ . '/../vendor/autoload.php',     // project checkout with Composer
+    __DIR__ . '/../../../autoload.php',      // installed as a Composer dependency
+    __DIR__ . '/../src/autoload.php',        // standalone
+];
+foreach ($autoloaders as $file) {
+    if (is_file($file)) {
+        require $file;
+        break;
+    }
+}
+if (!class_exists(\Guardian\Cli\Application::class)) {
+    require __DIR__ . '/../src/autoload.php';
+}
+
+exit((new \Guardian\Cli\Application())->run($argv));
