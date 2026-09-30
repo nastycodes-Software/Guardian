@@ -1,0 +1,194 @@
+# Benign input values. Each line is submitted as a query parameter and as a form field;
+# none of them may be blocked. Lines starting with "# " are comments.
+O'Reilly and sons
+Seán O'Connor
+D'Angelo Russell
+Jones' and Smith's houses
+It's 5 o'clock; time to go
+Rock 'n' roll
+Tips & more
+Tom & Jerry
+Q&A session at 10:00
+AT&T, Verizon & T-Mobile
+Hello -- world
+He said "hello" -- and left.
+"Quoted" or not
+I love javascript: the good parts
+Java vs. JavaScript: which one?
+select one option from the list
+Please select an option from the menu
+Union Station, Washington DC
+The union selected a new leader
+drop me a line
+Order by phone: +49 (0) 30 123456
+Group by age; then sort
+Delete my account please
+Insert coin to continue
+update: shipped yesterday
+where is my order #12345?
+1 or 2 people
+1-2 business days
+5' 10" tall
+50% off — today only!
+100% cotton, 2-pack
+3 < 5 and 7 > 2
+a=1, b=2
+x = y + z
+2024-01-15
+15.01.2024 14:30
++1 (555) 123-4567
+john.doe+newsletter@example.com
+https://www.example.com/path?query=1&b=2#anchor
+http://localhost:8080/docs
+//cdn.example.com/lib.js
+C:\Users\Public\Documents\report.pdf
+/home/user/documents/cv.pdf
+../images/logo.png
+Fish & Chips; Salt & Vinegar
+cat lovers unite
+ls is a unix command
+Me, myself & I
+R&D department
+#hashtag #blessed
+@mention and more
+<p>Hello <strong>world</strong></p>
+<a href="https://example.com">link</a>
+<b>bold</b> and <i>italic</i>
+<ul><li>one</li><li>two</li></ul>
+<img src="https://example.com/cat.jpg" alt="cat">
+**markdown** _emphasis_ `code`
+[link](https://example.com)
+I <3 you
+x < y > z
+SELECT is my favourite word
+Where are you? When will you come?
+{"name":"John","age":30}
+{"necessary":true,"analytics":false,"marketing":false}
+[1, 2, 3]
+key: value
+Grüße aus München! Ça va? ¿Qué tal?
+こんにちは世界
+Привет, мир
+😀🎉👍
+Dear Sir or Madam, I'm writing to ask whether you ship to Austria (and if so, how much it costs). Thanks!
+Can you help? My password reset link doesn't work - it says "token expired" & I've tried 3 times.
+Price: $19.99 (incl. VAT)
+Total: €1.234,56
+I'd like to order 2x "Deluxe" & 1x 'Standard'
+The function returns null if x is empty
+if (a > b) { return a; }
+for i in range(10): print(i)
+user's guide (2nd edition)
+don't, won't, can't, shouldn't've
+"Smart quotes" and ‘single’ ones
+Line one
+Line two
+Name: Location: Berlin
+Bob's "best" burgers; open 24/7
+SQL tutorial for beginners
+How do I write a SQL query?
+My cat's name is Sleep
+I need sleep (lots of it)
+Wait for delay at the gate
+1,2,3,4,5
+-1
+0.5
+1e10
+0x1F
+NaN
+true
+null
+undefined
+none
+N/A
+(none)
+[redacted]
+...
+---
+***
+!!!
+???
+:-)
+;-)
+<3
+^_^
+~/projects
+$100
+${price}
+#{color}
+%s %d
+{{username}}
+{0}
+admin
+root
+test
+guest
+password123
+correct horse battery staple
+P@ssw0rd!
+xX_Gamer_Xx
+ABC-123-XYZ
+SKU: 4006381333931
+ISBN 978-3-16-148410-0
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U
+GA1.2.1234567890.1700000000
+fbclid=IwAR0abcdEFGH
+utm_source=newsletter&utm_medium=email
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36
+en-US,en;q=0.9,de;q=0.8
+text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+The quick brown fox jumps over the lazy dog.
+Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+Meeting notes: discussed the union of sets A and B; selected option 2; ordered by priority.
+I'm looking for a "union" job - select from listings in my area
+Is 1=1 always true in math?
+We sell rock & roll, blues & jazz records.
+Visit us at 123 Main St., Apt. #4B, Springfield, IL 62704
+Kindly revert back with the documents; regards, Ram
+Yes/No/Maybe
+either/or
+and/or
+input/output
+50/50 chance
+TODO: fix this
+FIXME
+WARNING: low battery
+Error 404: page not found
+Hello; world
+sleep(8 hours)
+please call me at 5 pm; or email me
+That's what she said -- or did she?
+Use the "Order By" dropdown to sort results
+Tom's café & bar
+O'Neil's "Irish" pub, est. 1920
+'Twas the night before Christmas
+"It's fine," she said.
+Rock & roll; or jazz?
+You & I - forever
+What's 2+2?
+10 > 9 & 8 < 9
+#1 best seller!
+Item #42; qty 3
+name=value
+<br>
+<hr/>
+<em>very</em> important
+&amp; &lt; &gt;
+&copy; 2024 Example Inc.
+5 > 3
+email me: a@b.co
+ftp://ftp.example.com/pub/file.txt
+mailto:info@example.com
+tel:+491234567
+https://maps.google.com/?q=52.5200,13.4050
+https://youtu.be/dQw4w9WgXcQ?t=42
+image.jpg
+report-2024.pdf
+my.file.name.tar.gz
+backup plan B
+config options
+environment variables
+etc.
+etc/passwd is a file on unix systems
+I read /etc/hosts docs
+Use ../ to go up one directory

@@ -1,0 +1,53 @@
+# Held-out benign values, written after tuning; evaluated without further tuning.
+My brother-in-law's car (a '98 Civic) broke down; can you recommend a mechanic?
+I'd rate it 4/5 -- great value, but the 'premium' plan isn't worth it.
+Select all that apply: (a) red, (b) blue, (c) green
+Shipping: 3-5 days; Express: 1-2 days
+"Where were you?" she asked. "Out," he said.
+The O'Briens, the D'Souzas & the McDonalds are coming.
+Our union rep said to select a delegate from the members by Friday.
+Please don't drop the table - it's an antique!
+1 OR 2 bedrooms, max $1500/month
+SELECT * FROM menu WHERE taste = 'good' (just kidding, I'll have the soup)
+Install with: npm install --save my-package
+To list files use `ls -la` in the terminal.
+Run sudo apt update && sudo apt upgrade
+Price < $50 & rating > 4 stars
+<p>Our <em>new</em> product line is <a href="/shop">here</a>.</p>
+<h2>About us</h2><p>Since 1999 & still going strong!</p>
+=SUM(A1:A10)
+@here please review PR #123
+C# and F# are .NET languages
+Use && to chain commands in bash
+email; phone; address
+yes; no; maybe
+The script tag is used in HTML to embed JavaScript.
+How do I prevent SQL injection with prepared statements?
+My username is admin_john and my id is 4421
+Here's my code: function add(a, b) { return a + b; }
+alert: your parcel has shipped
+Prompt engineering 101
+confirm your email address
+evaluate the options carefully
+system requirements: 8GB RAM
+exec summary attached
+Café "Zum Löwen", Hauptstraße 1, 80331 München
+L'Oréal Paris – Révitalift
+Ça coûte 15 € ; merci !
+It costs 5$; ok?
+user@example.com; admin@example.com
+https://example.com/search?q=it%27s+here&page=2
+https://example.org/a/b/../c
+5 + 5 = 10
+(555) 123-4567 ext. 89
+Item 1; Item 2; Item 3
+Back in 5 mins -- grabbing lunch
+TL;DR: it works
+/* not a comment */
+-- signature --
+I'll be there @ 7pm; text me
+#!important note
+<3 <3 <3
+1' 2" (one foot two inches)
+Sleep(less) in Seattle
+Order #A-1029-B by Friday
