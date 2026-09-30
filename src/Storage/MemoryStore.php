@@ -33,10 +33,10 @@ final class MemoryStore implements Store
         return $item['d'];
     }
 
-    public function update(string $key, callable $fn, int|Closure $ttl): ?array
+    public function update(string $key, callable $fn, int|\Closure $ttl): ?array
     {
         $new = $fn($this->get($key));
-        $ttl = $ttl instanceof Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
+        $ttl = $ttl instanceof \Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
         if ($new === null) {
             unset($this->items[$key]);
 

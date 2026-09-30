@@ -24,7 +24,7 @@ final class ApcuStore implements Store
         return $ok && is_array($v) ? $v : null;
     }
 
-    public function update(string $key, callable $fn, int|Closure $ttl): ?array
+    public function update(string $key, callable $fn, int|\Closure $ttl): ?array
     {
         $lock = $this->namespace . 'lock:' . $key;
         $deadline = microtime(true) + 0.5;
@@ -36,7 +36,7 @@ final class ApcuStore implements Store
         }
         try {
             $new = $fn($this->get($key));
-            $ttl = $ttl instanceof Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
+            $ttl = $ttl instanceof \Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
             if ($new === null) {
                 apcu_delete($this->namespace . $key);
             } else {

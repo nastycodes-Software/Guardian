@@ -39,12 +39,12 @@ final class SqliteStore implements Store
         return is_array($d) ? $d : null;
     }
 
-    public function update(string $key, callable $fn, int|Closure $ttl): ?array
+    public function update(string $key, callable $fn, int|\Closure $ttl): ?array
     {
         $this->pdo->exec('BEGIN IMMEDIATE');
         try {
             $new = $fn($this->get($key));
-            $ttl = $ttl instanceof Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
+            $ttl = $ttl instanceof \Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
             if ($new === null) {
                 $this->pdo->prepare('DELETE FROM guardian_kv WHERE k = ?')->execute([$key]);
             } else {

@@ -20,10 +20,10 @@ interface Store
      * and returns the new value, or null to delete it.
      *
      * @param callable(array<mixed>|null): (array<mixed>|null) $fn
-     * @param int|Closure(array<mixed>): int $ttl seconds, or a function of the new value
+     * @param int|\Closure(array<mixed>): int $ttl seconds, or a function of the new value
      * @return array<mixed>|null the stored value
      */
-    public function update(string $key, callable $fn, int|Closure $ttl): ?array;
+    public function update(string $key, callable $fn, int|\Closure $ttl): ?array;
 
     /** @param array<mixed> $value */
     public function set(string $key, array $value, int $ttl): void;

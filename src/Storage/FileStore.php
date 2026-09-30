@@ -43,7 +43,7 @@ final class FileStore implements Store
         return $record['d'];
     }
 
-    public function update(string $key, callable $fn, int|Closure $ttl): ?array
+    public function update(string $key, callable $fn, int|\Closure $ttl): ?array
     {
         $file = $this->file($key);
         $dir = dirname($file);
@@ -61,7 +61,7 @@ final class FileStore implements Store
             $record = self::decode((string) stream_get_contents($fh));
             $current = ($record !== null && $record['e'] > microtime(true)) ? $record['d'] : null;
             $new = $fn($current);
-            $ttl = $ttl instanceof Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
+            $ttl = $ttl instanceof \Closure ? ($new === null ? 1 : (int) $ttl($new)) : $ttl;
             ftruncate($fh, 0);
             rewind($fh);
             if ($new !== null) {
