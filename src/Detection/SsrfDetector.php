@@ -38,6 +38,14 @@ final class SsrfDetector implements InputDetector
             $host = preg_replace('/:\d*$/', '', $host) ?? $host;
         }
         $host = rtrim($host, '.');
+        // Wildcard DNS services resolve names that embed an IP: 169.254.169.254.nip.io, 10-0-0-1.sslip.io
+        if (preg_match('/^(?:[\w-]+\.)*?(\d{1,3}[.-]\d{1,3}[.-]\d{1,3}[.-]\d{1,3})\.(?:nip\.io|sslip\.io|xip\.io|nip\.direct|traefik\.me|localtest\.me)$/', $host, $wm)) {
+            $host = str_replace('-', '.', $wm[1]);
+        }
+        // IPv4-mapped IPv6: [::ffff:169.254.169.254] / [::ffff:a9fe:a9fe]
+        if (str_contains($host, ':') && ($bin = @inet_pton($host)) !== false && strlen($bin) === 16 && str_starts_with($bin, str_repeat("\0", 10) . "\xff\xff")) {
+            $host = (string) inet_ntop(substr($bin, 12));
+        }
 
         $signal = static fn (string $id, float $score, string $msg): array => [new Signal($id, 'ssrf', $score, $msg, $input->location(), Signal::excerpt($value, $pos))];
 
@@ -55,7 +63,8 @@ final class SsrfDetector implements InputDetector
             || (IpUtils::isValid($host) && IpUtils::inRanges($host, ['127.0.0.0/8', '::1/128', '0.0.0.0/8', '::ffff:127.0.0.0/104']))
             || in_array($host, ['localtest.me', 'lvh.me', 'nip.io', '127.0.0.1.nip.io', 'spoofed.burpcollaborator.net'], true)
             || preg_match('/^127\.\d+\.\d+\.\d+\.(?:nip|sslip|xip)\.io$/', $host)) {
-            return $signal('ssrf.loopback', 50.0, 'URL targets the loopback interface');
+            // Developers paste localhost URLs all the time; this is supporting evidence only.
+            return $signal('ssrf.loopback', 35.0, 'URL targets the loopback interface');
         }
         if (IpUtils::isValid($host) && IpUtils::inRanges($host, ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', 'fc00::/7', 'fe80::/10', '100.64.0.0/10'])) {
             return $signal('ssrf.internal', 30.0, 'URL targets a private network address');

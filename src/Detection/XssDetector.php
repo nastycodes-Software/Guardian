@@ -101,7 +101,10 @@ final class XssDetector implements InputDetector
             $consider('xss.cookie_access', 50.0, 'Access to document.cookie', (int) $m[0][1]);
         }
 
-        // 5. CSS-based script execution (legacy engines)
+        // 5. CSS-based script execution (url(javascript:...) and legacy engines)
+        if (preg_match('/url\s*\(\s*[\'"]?\s*(?:javascript|vbscript)\s*:/i', $squeezed, $m, PREG_OFFSET_CAPTURE)) {
+            $consider('xss.css_script', 90.0, 'Script URL inside CSS url()', (int) $m[0][1]);
+        }
         if (preg_match('/expression\s*\(|-moz-binding\s*:|behavior\s*:\s*url\s*\(|@import\s+[\'"]?\s*javascript:/i', $value, $m, PREG_OFFSET_CAPTURE)) {
             $consider('xss.css_script', 60.0, 'CSS construct that can execute script', (int) $m[0][1]);
         }

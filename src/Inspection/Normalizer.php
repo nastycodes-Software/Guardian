@@ -44,6 +44,10 @@ final class Normalizer
                 break;
             }
         }
+        // Overlong UTF-8 encodings of "/", "." and "\" (..%c0%af..): decoded by some legacy stacks.
+        if (str_contains($value, "\xC0") || str_contains($value, "\xC1") || str_contains($value, "\xE0\x80")) {
+            $value = strtr($value, ["\xC0\xAF" => '/', "\xC0\xAE" => '.', "\xC1\x9C" => '\\', "\xE0\x80\xAF" => '/', "\xE0\x80\xAE" => '.', "\xC0\xBC" => '<', "\xC0\xBE" => '>', "\xC0\xA7" => "'", "\xC0\xA2" => '"']);
+        }
         if (str_contains($value, "\xEF\xBC") || str_contains($value, "\xEF\xBD")) {
             $value = self::foldFullWidth($value);
         }

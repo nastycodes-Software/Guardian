@@ -229,7 +229,8 @@ final class SqlInjectionDetector implements InputDetector
             if ($col === L::NUMBER || $col === L::FUNC || $col === L::LPAREN) {
                 return ['sqli.column_probe', 85.0, 'ORDER/GROUP BY appended to enumerate result columns'];
             }
-            if ($quoted) {
+            $after = $t[$i + 3] ?? null;
+            if ($quoted && $col === L::IDENT && ($after === null || in_array($after[1], ['ASC', 'DESC'], true)) && end($all)[0] === L::COMMENT) {
                 return ['sqli.column_probe', 50.0, 'ORDER/GROUP BY appended after a string terminator'];
             }
         }
@@ -252,8 +253,14 @@ final class SqlInjectionDetector implements InputDetector
         }
 
         if ($type !== L::LOGIC) {
-            if ($quoted && $type === L::KEYWORD && in_array($v, ['WHERE', 'LIMIT', 'INTO'], true)) {
-                return ['sqli.clause_injection', 45.0, "{$v} clause injected after a string terminator"];
+            // '... WHERE 1=1   ' LIMIT 1--   (but not the prose "Where were you?")
+            $a = $t[$i + 1] ?? null;
+            $b = $t[$i + 2] ?? null;
+            if ($quoted && $type === L::KEYWORD && (
+                ($v === 'WHERE' && $a !== null && $b !== null && in_array($a[0], [L::NUMBER, L::STRING, L::IDENT], true) && $b[0] === L::OPERATOR && in_array($b[1], self::COMPARISON, true))
+                || ($v === 'LIMIT' && $a !== null && $a[0] === L::NUMBER)
+            )) {
+                return ['sqli.clause_injection', 60.0, "{$v} clause injected after a string terminator"];
             }
 
             return null;
@@ -291,8 +298,8 @@ final class SqlInjectionDetector implements InputDetector
 
         if ($op !== null && in_array($op[1], self::COMPARISON, true) && ($op[0] === L::OPERATOR) && $isOperand($e)) {
             $rhs2 = $rhs;
-            if ($op[1] === 'NOT' || $op[1] === 'IS') {
-                $rhs2 = $t[$j + 3] ?? $rhs;
+            if (($op[1] === 'NOT' || $op[1] === 'IS') && $rhs !== null && $rhs[1] === 'NOT') {
+                $rhs2 = $t[$j + 3] ?? $rhs; // IS NOT NULL, NOT LIKE ...
             }
             if ($isOperand($rhs2) || ($rhs2 !== null && $rhs2[0] === L::KEYWORD)) {
                 if ($quoted) {
@@ -320,7 +327,8 @@ final class SqlInjectionDetector implements InputDetector
             return ['sqli.logic', 60.0, 'Parenthesised boolean expression injected after a string terminator'];
         }
 
-        return $quoted ? ['sqli.logic', 20.0, 'Boolean operator follows a string terminator'] : null;
+        // "Jones' and Smith's houses": a possessive followed by prose is not evidence.
+        return null;
     }
 
     /**
@@ -363,8 +371,8 @@ final class SqlInjectionDetector implements InputDetector
     private static function selectContinues(array $t, int $j): bool
     {
         $x = $t[$j] ?? null;
-        if ($x === null) {
-            return false;
+        if ($x === null || ($x[0] === L::KEYWORD && $x[1] === 'FROM')) {
+            return false; // "select from listings" is English, not SQL
         }
         if (in_array($x[0], [L::NUMBER, L::STRING, L::VARIABLE, L::FUNC, L::LPAREN, L::KEYWORD], true)) {
             return true;

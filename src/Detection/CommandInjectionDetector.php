@@ -40,8 +40,14 @@ final class CommandInjectionDetector implements InputDetector
         }
 
         // Command substitution: $(id)  `id`
-        if (preg_match('/\$\(\s*(?:' . self::COMMANDS . ')\b|`\s*(?:' . self::COMMANDS . ')\b[^`]*`/i', $value, $m, PREG_OFFSET_CAPTURE)) {
+        if (preg_match('/\$\(\s*(?:' . self::COMMANDS . ')\b/i', $value, $m, PREG_OFFSET_CAPTURE)) {
             $consider('command.substitution', 90.0, 'Shell command substitution', (int) $m[0][1]);
+        }
+        // Backticks double as Markdown code spans ("use `ls -la` to list files"). Treat them as
+        // substitution only where shell syntax surrounds them: value start, =, ;, |, &, (, quotes.
+        if (str_contains($value, '`') && preg_match('/(^|[=;|&(\'"]\s*|.)`\s*(?:' . self::COMMANDS . ')\b[^`]*`/i', $value, $m, PREG_OFFSET_CAPTURE)) {
+            $shellContext = $m[1][0] === '' || trim($m[1][0]) !== '' && !ctype_alnum(trim($m[1][0])) && !in_array(trim($m[1][0]), ['.', ',', ':', '!', '?'], true);
+            $consider('command.substitution', $shellContext ? 90.0 : 25.0, $shellContext ? 'Shell command substitution' : 'Backtick-quoted command (likely a code span)', (int) $m[0][1]);
         }
 
         // Evasions: ${IFS}, $IFS$9, {cat,/etc/passwd}, c'a't, \c\a\t
@@ -50,16 +56,22 @@ final class CommandInjectionDetector implements InputDetector
         }
 
         // Classic blind probes glued to a value: 127.0.0.1;id   x|whoami   foo&&uname -a
-        if (preg_match('/[^\s;|&](?:;|\|\|?|&&?)\s*(?:id|whoami|uname(?:\s+-a)?|ls(?:\s+-la?)?|pwd|ifconfig|ipconfig|hostname|ps|sleep\s+\d+|ping\s+-[cn]\s*\d+\s+\S+)\s*(?:[;|#`\'"&]|$)/i', $value, $m, PREG_OFFSET_CAPTURE)) {
+        // A leading/embedded newline acts as a separator too, except in free-text body fields.
+        $textField = $input->source === Input::BODY || $input->source === Input::RAW;
+        // A value that *starts* with a separator ("| id", "; uname -a") is chaining by construction.
+        $glue = $textField ? '(?:[^\s;|&]|^\s*)(?:;|\|\|?|&&?)' : '(?:(?:[^\s;|&]|^\s*)(?:;|\|\|?|&&?)|(?:^|[^\n])\n)';
+        if (preg_match('/' . $glue . '\s*(?:id|whoami|uname(?:\s+-a)?|ls(?:\s+-la?)?|pwd|ifconfig|ipconfig|hostname|ps|sleep\s+\d+|ping\s+-[cn]\s*\d+\s+\S+)\s*(?:[;|#`\'"&]|$)/i', $value, $m, PREG_OFFSET_CAPTURE)) {
             $consider('command.chaining', 85.0, 'Command appended to a value with a shell separator', (int) $m[0][1]);
         }
 
         // Metacharacter + command
         if (preg_match_all('/(?:^|[;&|\n]|\|\||&&)\s*(?:[\'"]\s*)?(?:\/(?:usr\/)?(?:local\/)?s?bin\/)?(' . self::COMMANDS . ')(?=$|[\s;|&<>\'"`#)])(.{0,40})/im', $value, $all, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
             foreach ($all as $m) {
-                $sep = trim(substr($m[0][0], 0, (int) ($m[1][1] - $m[0][1])));
-                $lineStart = $sep === '' || str_contains($sep, "\n");
-                if ($lineStart && ($m[0][1] === 0 || $input->source === Input::BODY || $input->source === Input::RAW)) {
+                $rawSep = substr($m[0][0], 0, (int) ($m[1][1] - $m[0][1]));
+                $newline = str_contains($rawSep, "\n");
+                $sep = trim($rawSep);
+                $lineStart = $sep === '';
+                if ($lineStart && ((!$newline && $m[0][1] === 0) || $textField)) {
                     // A value or text-area line that merely starts with "cat ..." / "ls -l" is not chaining.
                     continue;
                 }
@@ -70,7 +82,7 @@ final class CommandInjectionDetector implements InputDetector
                 $ambiguous = in_array($cmd, self::AMBIGUOUS, true);
                 $strong = preg_match($ambiguous
                     ? '#^\s+(?:-{1,2}[a-z]\w*(?:\s|$)|/(?:etc|tmp|bin|usr|var|dev|proc|home|root)\b|~/|\$\w|[a-z]:\\\\|[\w.-]+\.(?:sh|php|py|pl|exe|ps1)\b)#i'
-                    : '#^\s*(?:$|[;|&<>`\#]|-{1,2}[a-z]|/|~|\$|\\\\|[a-z]:\\\\|\d+\.\d+\.\d+\.\d+|[\w.-]+\.(?:sh|php|txt|py|pl|exe|ps1)\b|https?://)#i', $rest) === 1;
+                    : '#^\s*(?:$|[;|&<>`\#]|-{1,2}[a-z]|/|~|\$|\\\\|[a-z]:\\\\|\d+\.\d+\.\d+\.\d+|[\w.-]+\.(?:sh|php|txt|py|pl|exe|ps1)\b|https?://|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\s*(?:$|[;|&`]))#i', $rest) === 1;
                 if ($ambiguous && !$strong) {
                     continue;
                 }

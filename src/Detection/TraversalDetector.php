@@ -41,7 +41,7 @@ final class TraversalDetector implements InputDetector
 
         // Directory traversal sequences, including Windows separators and "....//" filter bypasses
         $hasDots = str_contains($value, '..');
-        $count = $hasDots ? preg_match_all('#(?:^|[/\\\\;])\.{2,}(?:[/\\\\]|;|$)#', $value) : 0;
+        $count = $hasDots ? preg_match_all('#(?:^|[/\\\\;])\.{2,}(?:[/\\\\]|;)|[/\\\\]\.{2,}$#', $value) : 0;
         $sensitive = preg_match(self::SENSITIVE, $value, $sm, PREG_OFFSET_CAPTURE) === 1;
 
         if ($count > 0) {
@@ -49,14 +49,15 @@ final class TraversalDetector implements InputDetector
                 $sensitive => 100.0,
                 $count >= 3 => 75.0,
                 $count === 2 => 50.0,
-                default => $input->source === Input::PATH ? 40.0 : 15.0,
+                default => $input->source === Input::PATH ? 40.0 : 10.0, // "../images/logo.png" is common
             };
             $msg = $sensitive ? 'Directory traversal to a sensitive system file' : "Directory traversal sequence ({$count}x ../)";
             $out[] = new Signal('traversal.dotdot', 'traversal', $score, $msg, $input->location(), Signal::excerpt($value, (int) strpos($value, '..')));
         } elseif ($sensitive && $input->source !== Input::PATH) {
             // Absolute path to a sensitive file supplied as a parameter (LFI without ../)
             $abs = preg_match('#^\s*(?:file:/+)?(?:[a-z]:)?[/\\\\]#i', $value) === 1;
-            $out[] = new Signal('traversal.sensitive_file', 'traversal', $abs ? 85.0 : 30.0, 'Reference to a sensitive system file', $input->location(), Signal::excerpt($value, (int) $sm[0][1]));
+            // A value that *is* an absolute path is LFI; a mention inside prose is barely evidence.
+            $out[] = new Signal('traversal.sensitive_file', 'traversal', $abs ? 85.0 : 10.0, 'Reference to a sensitive system file', $input->location(), Signal::excerpt($value, (int) $sm[0][1]));
         }
 
         // Remote file inclusion: a URL ending in "?" or "%00" makes the application's suffix inert.
