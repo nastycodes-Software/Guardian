@@ -30,7 +30,9 @@ final class NoSqlDetector implements InputDetector
             return [new Signal('nosql.operator', 'nosql', $dangerous ? 90.0 : 70.0, "NoSQL query operator {$value} supplied as a parameter key", $input->location(), $value)];
         }
         if (!$input->isKey && preg_match('/[{,]\s*["\']?' . self::OPERATORS . '["\']?\s*:/', $value, $m, PREG_OFFSET_CAPTURE)) {
-            return [new Signal('nosql.operator', 'nosql', 60.0, 'NoSQL query operator embedded in a value', $input->location(), Signal::excerpt($value, (int) $m[0][1]))];
+            $exec = preg_match('/["\']?\$(?:where|function|accumulator)["\']?\s*:/', $value) === 1;
+
+            return [new Signal('nosql.operator', 'nosql', $exec ? 85.0 : 60.0, $exec ? 'NoSQL server-side JavaScript operator embedded in a value' : 'NoSQL query operator embedded in a value', $input->location(), Signal::excerpt($value, (int) $m[0][1]))];
         }
 
         return [];
