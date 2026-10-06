@@ -29,6 +29,10 @@ final class Decision
     ) {
     }
 
+    /**
+     * @param list<\Guardian\Detection\Signal> $signals
+     * @param array<string, mixed> $context
+     */
     public static function allow(string $reason = 'clean', array $signals = [], float $requestScore = 0.0, float $clientScore = 0.0, string $clientKey = '', array $context = []): self
     {
         return new self(Action::ALLOW, $reason, $signals, $requestScore, $clientScore, '', true, 0, $clientKey, $context);

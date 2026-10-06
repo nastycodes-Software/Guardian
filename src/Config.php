@@ -91,7 +91,11 @@ final class Config
         return $this->data;
     }
 
-    /** Return a copy with additional overrides applied (used by tests and the CLI). */
+    /**
+     * Return a copy with additional overrides applied (used by tests and the CLI).
+     *
+     * @param array<string, mixed> $overrides
+     */
     public function with(array $overrides): self
     {
         $copy = clone $this;

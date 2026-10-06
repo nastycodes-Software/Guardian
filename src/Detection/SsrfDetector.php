@@ -28,7 +28,7 @@ final class SsrfDetector implements InputDetector
         if (!preg_match('#(?:^|[\s"\'=(,])((gopher|dict|ldap|ldaps|tftp|jar|netdoc|sftp|ftp|https?|ws|wss)?:?//([^\s/?\#"\'<>]+))#i', $value, $m, PREG_OFFSET_CAPTURE)) {
             return [];
         }
-        $scheme = strtolower($m[2][0] ?? '');
+        $scheme = strtolower($m[2][0]);
         $authority = $m[3][0];
         $pos = (int) $m[1][1];
         $host = strtolower(preg_replace('/^.*@/', '', $authority) ?? $authority); // strip userinfo

@@ -239,7 +239,7 @@ final class Engine
      */
     public function reportIncident(string $ip, float $score, string $reason): ?Decision
     {
-        return $this->report($ip, function (array &$s) use ($score, $reason): ?string {
+        return $this->report($ip, function (array &$s) use ($score, $reason): string {
             $this->tracker->addThreat($s, max(0.0, $score));
 
             return $reason;

@@ -18,7 +18,7 @@
 
 declare(strict_types=1);
 
-if (PHP_VERSION_ID < 80100) {
+if (version_compare(PHP_VERSION, '8.1.0', '<')) {
     error_log('[guardian] PHP 8.1 or newer is required; protection is disabled.');
 
     return;

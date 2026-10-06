@@ -298,8 +298,8 @@ final class SqlInjectionDetector implements InputDetector
 
         if ($op !== null && in_array($op[1], self::COMPARISON, true) && ($op[0] === L::OPERATOR) && $isOperand($e)) {
             $rhs2 = $rhs;
-            if (($op[1] === 'NOT' || $op[1] === 'IS') && $rhs !== null && $rhs[1] === 'NOT') {
-                $rhs2 = $t[$j + 3] ?? $rhs; // IS NOT NULL, NOT LIKE ...
+            if ($op[1] === 'IS' && $rhs !== null && $rhs[1] === 'NOT') {
+                $rhs2 = $t[$j + 3] ?? $rhs; // IS NOT NULL
             }
             if ($isOperand($rhs2) || ($rhs2 !== null && $rhs2[0] === L::KEYWORD)) {
                 if ($quoted) {
@@ -412,8 +412,8 @@ final class SqlInjectionDetector implements InputDetector
             'COPY' => $a[0] === L::IDENT || $a[0] === L::LPAREN,
             'LOAD' => in_array($a[1], ['DATA', 'XML'], true),
             'ATTACH' => $a[1] === 'DATABASE' || $a[0] === L::STRING,
-            'PRAGMA' => $a[0] === L::IDENT || $a[0] === L::FUNC,
-            default => false,
+            // PRAGMA, the last statement keyword this method is called for.
+            default => $a[0] === L::IDENT || $a[0] === L::FUNC,
         };
     }
 

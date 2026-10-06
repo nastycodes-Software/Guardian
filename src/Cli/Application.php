@@ -416,7 +416,7 @@ final class Application
             $this->line(($pass ? '  [ok]   ' : '  [FAIL] ') . $what);
         };
         $this->line('Environment');
-        $report(PHP_VERSION_ID >= 80100, 'PHP ' . PHP_VERSION . ' (>= 8.1 required)');
+        $report(version_compare(PHP_VERSION, '8.1.0', '>='), 'PHP ' . PHP_VERSION . ' (>= 8.1 required)');
         $report(function_exists('mb_check_encoding'), 'mbstring extension');
         $storage = StoreFactory::storagePath($this->config);
         try {

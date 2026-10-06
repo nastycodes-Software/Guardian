@@ -254,7 +254,7 @@ final class Guardian
             return;
         }
         try {
-            $ban = $g->engine->reportAuthFailure($ip ?? $g->request?->ip ?? (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+            $ban = $g->engine->reportAuthFailure($ip ?? $g->request->ip ?? (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
             if ($ban !== null && $g->request !== null) {
                 $g->log($ban, $g->request, ['trigger' => 'auth failure']);
             }
@@ -271,7 +271,7 @@ final class Guardian
             return;
         }
         try {
-            $ban = $g->engine->reportIncident($ip ?? $g->request?->ip ?? (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $score, $reason);
+            $ban = $g->engine->reportIncident($ip ?? $g->request->ip ?? (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $score, $reason);
             if ($ban !== null && $g->request !== null) {
                 $g->log($ban, $g->request, ['trigger' => 'application report']);
             }

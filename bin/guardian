@@ -22,4 +22,4 @@ if (!class_exists(\Guardian\Cli\Application::class)) {
     require __DIR__ . '/../src/autoload.php';
 }
 
-exit((new \Guardian\Cli\Application())->run($argv));
+exit((new \Guardian\Cli\Application())->run(array_values(array_map('strval', (array) ($_SERVER['argv'] ?? [])))));
