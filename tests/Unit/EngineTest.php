@@ -213,9 +213,13 @@ final class EngineTest extends TestCase
     public function testVerifiedCrawlerIsNotChallenged(): void
     {
         $verifier = new class(new MemoryStore()) extends CrawlerVerifier {
-            protected function lookup(string $ip, array $suffixes): bool
+            protected function lookup(string $ip, array $suffixes): ?bool
             {
-                return $ip === '66.249.66.1';
+                return match ($ip) {
+                    '66.249.66.1' => true,
+                    '198.51.100.77' => null, // resolver failure
+                    default => false,
+                };
             }
         };
         $e = $this->engine(['thresholds' => ['challenge' => 30]], $verifier);
@@ -227,6 +231,12 @@ final class EngineTest extends TestCase
         $fake = $e->process(self::get('/', '203.0.113.66', $bot));
         self::assertSame(Action::CHALLENGE, $fake->action);
         self::assertContains('bot.fake_crawler', array_map(static fn ($s) => $s->id, $fake->signals));
+
+        // A DNS failure is inconclusive: the client is challenged like anyone else, but not flagged as fake.
+        $e->reportIncident('198.51.100.77', 40, 'test');
+        $unknown = $e->process(self::get('/', '198.51.100.77', $bot));
+        self::assertSame(Action::CHALLENGE, $unknown->action);
+        self::assertNotContains('bot.fake_crawler', array_map(static fn ($s) => $s->id, $unknown->signals));
     }
 
     public function testExceptionsAndWeights(): void

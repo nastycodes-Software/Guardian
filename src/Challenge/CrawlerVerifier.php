@@ -67,20 +67,30 @@ class CrawlerVerifier
             return (bool) $cached['ok'];
         }
         $ok = $this->lookup($ip, $suffixes);
+        if ($ok === null) {
+            return null; // resolver failure: neither trust nor punish, and do not cache
+        }
         $this->store->set($cacheKey, ['ok' => $ok, 'ua' => $claimed], 86400);
 
         return $ok;
     }
 
-    /** @param list<string> $suffixes */
-    protected function lookup(string $ip, array $suffixes): bool
+    /**
+     * Forward-confirmed reverse DNS.
+     *
+     * @param list<string> $suffixes
+     * @return bool|null true = confirmed, false = definite mismatch, null = DNS gave no answer
+     */
+    protected function lookup(string $ip, array $suffixes): ?bool
     {
         if (!IpUtils::isValid($ip)) {
             return false;
         }
         $host = @gethostbyaddr($ip);
         if (!is_string($host) || $host === $ip) {
-            return false;
+            // No PTR record or the resolver failed. The published crawler ranges all have PTR
+            // records, but a resolver outage must not mark a real crawler as fake for a day.
+            return null;
         }
         $host = strtolower(rtrim($host, '.'));
         $match = false;
@@ -94,7 +104,10 @@ class CrawlerVerifier
             return false;
         }
         if (IpUtils::isIpv6($ip)) {
-            $records = @dns_get_record($host, DNS_AAAA) ?: [];
+            $records = @dns_get_record($host, DNS_AAAA);
+            if ($records === false || $records === []) {
+                return null;
+            }
             foreach ($records as $r) {
                 if (isset($r['ipv6']) && inet_pton($r['ipv6']) === inet_pton($ip)) {
                     return true;
@@ -104,6 +117,11 @@ class CrawlerVerifier
             return false;
         }
 
-        return in_array($ip, @gethostbynamel($host) ?: [], true);
+        $addresses = @gethostbynamel($host);
+        if ($addresses === false) {
+            return null;
+        }
+
+        return in_array($ip, $addresses, true);
     }
 }
