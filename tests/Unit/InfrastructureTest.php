@@ -262,4 +262,33 @@ final class InfrastructureTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         new Config(['allow' => ['paths' => ['#unterminated']]]);
     }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function badRegexConfigs(): iterable
+    {
+        yield 'rule match' => [['rules' => [['id' => 'x', 'match' => '/[\/\]/']]], 'rules[0].match'];
+        yield 'rule path' => [['rules' => [['id' => 'x', 'path' => '#^/a(']]], 'rules[0].path'];
+        yield 'rule header' => [['rules' => [['id' => 'x', 'header' => ['user-agent' => 'evil']]]], 'rules[0].header.user-agent'];
+        yield 'exception path' => [['exceptions' => [['path' => '#(']]], 'exceptions[0].path'];
+        yield 'login paths' => [['rate_limit' => ['login' => ['paths' => ['#[']]]], 'rate_limit.login.paths'];
+        yield 'recon extra' => [['recon' => ['extra_paths' => ['#(' => 50]]], 'recon.extra_paths'];
+    }
+
+    /** @param array<string, mixed> $overrides */
+    #[\PHPUnit\Framework\Attributes\DataProvider('badRegexConfigs')]
+    public function testEveryConfiguredRegexIsValidated(array $overrides, string $where): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($where);
+        new Config($overrides);
+    }
+
+    public function testValidRulesAndExceptionsAreAccepted(): void
+    {
+        $config = new Config([
+            'rules' => [['id' => 'patch', 'path' => '#^/export$#', 'input' => 'query:file', 'match' => '/[\/\\\\]|\.\./', 'header' => ['user-agent' => '/./']]],
+            'exceptions' => [['path' => '#^/admin/#', 'signals' => ['xss.*']]],
+        ]);
+        self::assertCount(1, $config->list('rules'));
+    }
 }

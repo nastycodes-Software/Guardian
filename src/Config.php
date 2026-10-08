@@ -296,13 +296,46 @@ final class Config
         if (!in_array($this->data['storage']['driver'], ['auto', 'file', 'sqlite', 'apcu', 'memory'], true)) {
             throw new \InvalidArgumentException("Guardian: unknown storage driver '{$this->data['storage']['driver']}'");
         }
+        // A broken regex must fail loudly at load time: at runtime preg_match() would just return
+        // false and the allow/deny entry, exception or virtual patch would silently never apply.
+        $regexes = [];
         foreach (['allow', 'deny'] as $list) {
             foreach (['paths', 'user_agents'] as $kind) {
-                foreach ($this->data[$list][$kind] as $regex) {
-                    if (@preg_match($regex, '') === false) {
-                        throw new \InvalidArgumentException("Guardian: invalid regex in {$list}.{$kind}: {$regex}");
-                    }
+                foreach ((array) $this->data[$list][$kind] as $regex) {
+                    $regexes[] = ["{$list}.{$kind}", $regex];
                 }
+            }
+        }
+        foreach ((array) ($this->data['rate_limit']['login']['paths'] ?? []) as $regex) {
+            $regexes[] = ['rate_limit.login.paths', $regex];
+        }
+        foreach ((array) ($this->data['recon']['ignore_paths'] ?? []) as $regex) {
+            $regexes[] = ['recon.ignore_paths', $regex];
+        }
+        foreach (array_keys((array) ($this->data['recon']['extra_paths'] ?? [])) as $regex) {
+            $regexes[] = ['recon.extra_paths', $regex];
+        }
+        foreach ((array) $this->data['exceptions'] as $i => $ex) {
+            if (is_array($ex) && isset($ex['path'])) {
+                $regexes[] = ["exceptions[{$i}].path", $ex['path']];
+            }
+        }
+        foreach ((array) $this->data['rules'] as $i => $rule) {
+            if (!is_array($rule)) {
+                continue;
+            }
+            foreach (['path', 'match'] as $field) {
+                if (isset($rule[$field])) {
+                    $regexes[] = ["rules[{$i}].{$field}", $rule[$field]];
+                }
+            }
+            foreach ((array) ($rule['header'] ?? []) as $name => $regex) {
+                $regexes[] = ["rules[{$i}].header.{$name}", $regex];
+            }
+        }
+        foreach ($regexes as [$where, $regex]) {
+            if (!is_string($regex) || @preg_match($regex, '') === false) {
+                throw new \InvalidArgumentException("Guardian: invalid regex in {$where}: " . (is_string($regex) ? $regex : get_debug_type($regex)));
             }
         }
     }
