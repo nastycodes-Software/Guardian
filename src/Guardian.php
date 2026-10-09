@@ -126,19 +126,30 @@ final class Guardian
         }
         (new ResponseHardener($this->config))->install($request->secure);
         register_shutdown_function(function () use ($request): void {
-            try {
-                $status = http_response_code();
-                if (is_int($status) && $status >= 400) {
-                    $ban = $this->engine->observeResponse($request, $status, $this->decision);
-                    if ($ban !== null) {
-                        $this->log($ban, $request, ['trigger' => 'response ' . $status]);
-                    }
-                }
-                $this->maybeCollectGarbage();
-            } catch (\Throwable $e) {
-                error_log('[guardian] shutdown error: ' . $e->getMessage());
-            }
+            $status = http_response_code();
+            $this->observe($request, is_int($status) ? $status : 200);
         });
+    }
+
+    /**
+     * Feed the application's response status back into Guardian: 404 enumeration, failed logins
+     * (401/403 on login paths) and 5xx responses to attack payloads. In auto_prepend mode this
+     * runs automatically at shutdown; framework adapters call it after the application responded.
+     * Never throws.
+     */
+    public function observe(Request $request, int $status): void
+    {
+        try {
+            if ($status >= 400) {
+                $ban = $this->engine->observeResponse($request, $status, $this->decision);
+                if ($ban !== null) {
+                    $this->log($ban, $request, ['trigger' => 'response ' . $status]);
+                }
+            }
+            $this->maybeCollectGarbage();
+        } catch (\Throwable $e) {
+            error_log('[guardian] observe error: ' . $e->getMessage());
+        }
     }
 
     /**
