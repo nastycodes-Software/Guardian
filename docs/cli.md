@@ -1,0 +1,46 @@
+# Command line
+
+```sh
+php bin/guardian <command> [options]      # global option: --config=FILE
+```
+
+The CLI reads the same configuration as the web side: `--config`, then the `GUARDIAN_CONFIG`
+environment variable, then `config/guardian.php`. Run it as the web server user, or as a user
+with access to the storage directory, so it sees the same state.
+
+| Command | Purpose |
+|---|---|
+| `install [--mode=protect\|monitor] [--storage=PATH] [--webroot=DIR [--write-user-ini]]` | Create `config/guardian.php` (never overwritten), prepare storage and the secret, and print how to enable Guardian. |
+| `status` | Configuration summary, storage driver and health, recent activity. |
+| `selftest` | Checks PHP version, extensions, storage read/write, the secret and proof-of-work round trip, and the detection engine against known attacks and known-benign requests. Exit code 1 if anything fails. |
+| `check "METHOD URI" [--header="Name: value"]... [--body=DATA] [--ip=IP]` | Explain the decision for a request, using the current config and a fresh, in-memory client (stored state is not touched). Lists every signal with its score, input location and excerpt. Exit code 0 when allowed, 2 otherwise. |
+| `bans` | List active bans. |
+| `ban IP [SECONDS] [--reason=TEXT]` | Ban a client manually. |
+| `unban IP` | Lift a ban and reset the client's threat score. |
+| `client IP` | Show the tracked state: score, counters, categories, strikes. |
+| `log [--limit=N] [--action=block\|ban\|challenge\|throttle\|allow] [--ip=IP]` | Show recent events. |
+| `report [--days=N]` | Summary of the event log: events per action, attack categories, top signals, top clients. |
+| `purge` | Delete expired state and log files older than `log.retention_days`. |
+| `bench [--iterations=N]` | Measure per-request overhead for typical requests with each available store. |
+| `version` | Print the version. |
+
+## Examples
+
+```sh
+# Why was this blocked?
+php bin/guardian log --action=block --limit=20
+php bin/guardian check "POST /contact" --header="Content-Type: application/x-www-form-urlencoded" --body="message=Hi, I'm from O'Reilly & sons"
+
+# A customer behind a shared office IP was banned
+php bin/guardian client 203.0.113.50
+php bin/guardian unban 203.0.113.50
+
+# Housekeeping (cron), e.g. hourly
+php bin/guardian purge
+```
+
+`--body` is sent as the raw request body, so set the matching `Content-Type` header for
+form or JSON bodies.
+
+The `apcu` store lives in the web server's memory, so the CLI cannot see it.
+`bans`, `client` and `unban` then have nothing to work with.

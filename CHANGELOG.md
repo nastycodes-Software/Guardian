@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - unreleased
+
+The first release.
+
+### Added
+
+- Bootstrap for `auto_prepend_file` or `require`, plus a standalone PSR-4 autoloader. No runtime
+  dependencies.
+- Context-aware detectors:
+  - SQL injection, using a SQL lexer and context-breakout analysis
+  - XSS
+  - path traversal and file inclusion
+  - command injection
+  - code injection: PHP, object injection, SSTI, OGNL/SpEL, JNDI and XXE
+  - SSRF
+  - CRLF
+  - NoSQL injection
+  - malicious uploads
+  - protocol anomalies
+  - reconnaissance and scanners
+  - bot heuristics
+- Multi-layer input normalization, with a signal for evasion through encoding.
+- Per-client behavioural engine:
+  - decaying threat score
+  - sliding-window rate limits for general traffic and logins
+  - 404 and auth-failure correlation from real response codes
+  - multi-vector and recon-then-attack correlation
+  - escalating bans
+- Stateless HMAC proof-of-work challenge with clearance cookies bound to the client and user agent.
+- Crawler verification by forward-confirmed reverse DNS.
+- Allow and deny lists, exceptions, weights, and declarative and callable rules (virtual patches).
+- Storage drivers: SQLite, file, APCu and memory.
+- JSONL event log with incident ids and retention.
+- Security header and session hardening.
+- Application API:
+  - `reportFailedLogin()`, `reportSuspicious()` and `currentDecision()`
+  - `create()`, `handle()` and `observe()` for adapters
+- CLI commands: `install`, `status`, `check`, `bans`, `ban`, `unban`, `client`, `log`,
+  `report`, `purge`, `selftest` and `bench`.
+- Tests:
+  - unit tests
+  - attack and benign corpora, including a held-out set
+  - end-to-end tests against PHP's built-in server
+  - PHPStan level 6 for PHP 8.1–8.5
