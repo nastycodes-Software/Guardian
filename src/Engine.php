@@ -79,14 +79,14 @@ final class Engine
 
         // 1. Static policy
         if (IpUtils::inRanges($request->ip, $this->config->list('allow.ips'))
-            || $this->matchesAny($this->config->list('allow.paths'), $request->path)
+            || $this->matchesPath($this->config->list('allow.paths'), $request, true)
             || $this->matchesAny($this->config->list('allow.user_agents'), $request->userAgent())) {
             return Decision::allow('allowlisted', clientKey: $key);
         }
         if (IpUtils::inRanges($request->ip, $this->config->list('deny.ips'))) {
             return $this->finish(new Decision(Action::BLOCK, 'Client address is on the deny list', [new Signal('policy.deny_ip', 'policy', 100, 'Denied IP address', 'client', $request->ip)], 100, 0, self::incident(), true, 0, $key), $enforce);
         }
-        if ($this->matchesAny($this->config->list('deny.paths'), $request->path)) {
+        if ($this->matchesPath($this->config->list('deny.paths'), $request)) {
             return $this->finish(new Decision(Action::BLOCK, 'Path is on the deny list', [new Signal('policy.deny_path', 'policy', 100, 'Denied path', 'path', Signal::excerpt($request->path))], 100, 0, self::incident(), true, 0, $key), $enforce);
         }
         if ($this->matchesAny($this->config->list('deny.user_agents'), $request->userAgent())) {
@@ -111,7 +111,7 @@ final class Engine
         $throttle = null;
         $behaviour = [];
         $banFor = 0;
-        $isLogin = $request->method === 'POST' && $this->matchesAny($this->config->list('rate_limit.login.paths'), $request->path);
+        $isLogin = $request->method === 'POST' && $this->matchesPath($this->config->list('rate_limit.login.paths'), $request);
         $state = $this->store->update('c:' . $key, function (?array $s) use ($request, $signals, $requestScore, $now, $isLogin, &$throttle, &$behaviour, &$banFor): array {
             $s = $this->tracker->fresh($s, $now);
             $behaviour = $this->tracker->record($s, $signals, $requestScore, $now);
@@ -186,7 +186,7 @@ final class Engine
         }
         $isNotFound = $status === 404 || $status === 410;
         $isAuth = ($status === 401 || $status === 403) && $request->method === 'POST'
-            && $this->matchesAny($this->config->list('rate_limit.login.paths'), $request->path);
+            && $this->matchesPath($this->config->list('rate_limit.login.paths'), $request);
         $isError = $status >= 500 && $decision !== null && $decision->signals !== [] && $this->hasAttack($decision->signals);
         if (!$isNotFound && !$isAuth && !$isError) {
             return null;
@@ -360,6 +360,22 @@ final class Engine
     {
         foreach ($signals as $s) {
             if ($s->isAttack()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Path lists: restrictions match either spelling of the path, relaxations ($all) need both.
+     *
+     * @param list<mixed> $patterns
+     */
+    private function matchesPath(array $patterns, Request $request, bool $all = false): bool
+    {
+        foreach ($patterns as $p) {
+            if ($request->pathMatches((string) $p, $all)) {
                 return true;
             }
         }

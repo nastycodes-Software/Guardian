@@ -75,7 +75,7 @@ final class RuleDetector implements RequestDetector
      */
     private function match(array $rule, string $id, Request $request, array $inputs): ?Signal
     {
-        if (isset($rule['path']) && @preg_match((string) $rule['path'], $request->path) !== 1) {
+        if (isset($rule['path']) && !$request->pathMatches((string) $rule['path'])) {
             return null;
         }
         if (isset($rule['methods']) && !in_array($request->method, array_map('strtoupper', (array) $rule['methods']), true)) {

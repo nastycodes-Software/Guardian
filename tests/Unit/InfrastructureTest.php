@@ -94,6 +94,40 @@ final class InfrastructureTest extends TestCase
         self::assertTrue(Request::create('GET', '/', ['Accept' => 'text/html'])->isNavigation());
     }
 
+    /** @return iterable<array{string, string}> */
+    public static function paths(): iterable
+    {
+        yield ['/', '/'];
+        yield ['', '/'];
+        yield ['/a/b', '/a/b'];
+        yield ['/a/b/', '/a/b/'];
+        yield ['//a///b', '/a/b'];
+        yield ['/a/./b', '/a/b'];
+        yield ['/a/../b', '/b'];
+        yield ['/../../etc/passwd', '/etc/passwd'];
+        yield ['/a/b/..', '/a/'];
+        yield ['/a/.', '/a/'];
+        yield ['/a\..\b', '/b'];
+        yield ['/a..b/.c', '/a..b/.c'];
+    }
+
+    #[DataProvider('paths')]
+    public function testPathNormalization(string $in, string $expected): void
+    {
+        self::assertSame($expected, Request::normalizePath($in));
+    }
+
+    public function testPathMatchingModes(): void
+    {
+        $r = Request::create('GET', '/public/../admin');
+        self::assertSame('/public/../admin', $r->path, 'the client spelling is kept for detectors');
+        self::assertSame('/admin', $r->normalizedPath());
+        self::assertTrue($r->pathMatches('#^/admin#'));
+        self::assertTrue($r->pathMatches('#^/public/#'));
+        self::assertFalse($r->pathMatches('#^/public/#', true));
+        self::assertTrue(Request::create('GET', '/public/x')->pathMatches('#^/public/#', true));
+    }
+
     public function testFilesNormalization(): void
     {
         $files = Request::normalizeFiles([

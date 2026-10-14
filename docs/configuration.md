@@ -38,6 +38,13 @@ You can also pass an array or a `Guardian\Config` object to `Guardian::protect()
 
 Each has `ips` (IPs or CIDRs), `paths` (regexes on the decoded path) and `user_agents` (regexes).
 
+Path regexes are tested against two forms of the path: the client's spelling and the path as a
+web server routes it (dot segments resolved, `//` and `\` folded). A **deny** entry applies when
+either form matches, an **allow** entry only when both match. So `/health/../search` is not
+allow-listed by `#^/health#`, and `//admin` or `/static/../admin` is denied by `#^/admin#`. The
+same rule covers `rate_limit.login.paths` and rule paths (either form) and exception paths
+(both forms).
+
 - An **allow** match skips Guardian completely. Use it for monitoring, health checks and your
   office. Do not allow-list by user agent unless you accept that anyone can send that user agent.
 - A **deny** match blocks immediately (`policy.deny_*`).

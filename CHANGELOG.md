@@ -48,3 +48,10 @@ The first release.
   - attack and benign corpora, including a held-out set
   - end-to-end tests against PHP's built-in server
   - PHPStan level 6 for PHP 8.1–8.5
+
+### Security
+
+- Path-based policy is evaluated on the normalized path as well as on the client's spelling.
+  Before, `/health/../search` inherited an allow-list entry for `/health`, `//admin` or
+  `/static/../admin` escaped a deny entry for `/admin`, `//wp-login.php` escaped the login rate
+  limit, and `/admin/posts/../../search` inherited the exceptions of `/admin/posts/`.

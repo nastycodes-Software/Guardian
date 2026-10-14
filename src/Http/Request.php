@@ -12,6 +12,8 @@ use Guardian\Config;
  */
 final class Request
 {
+    private ?string $normalizedPath = null;
+
     /**
      * @param array<string, string> $headers lower-cased header names
      * @param array<mixed> $query
@@ -36,6 +38,54 @@ final class Request
         public readonly string $protocol = 'HTTP/1.1',
         public readonly float $time = 0.0,
     ) {
+    }
+
+    /**
+     * The path as a web server routes it: dot segments resolved, repeated slashes and
+     * backslashes folded. {@see $path} keeps the client's spelling, which detectors need as
+     * evidence; policy decisions must not depend on it, or "/public/../admin" would be judged
+     * as "/public/..." while the server runs "/admin".
+     */
+    public function normalizedPath(): string
+    {
+        return $this->normalizedPath ??= self::normalizePath($this->path);
+    }
+
+    /**
+     * Match a path regex against the request.
+     *
+     * $all = false (for restrictions: deny lists, rate limits, virtual patches): true if the
+     * client's spelling or the normalized path matches. $all = true (for relaxations: allow
+     * lists, exceptions): only if both match, so a crafted spelling cannot widen what is relaxed.
+     */
+    public function pathMatches(string $pattern, bool $all = false): bool
+    {
+        $raw = @preg_match($pattern, $this->path) === 1;
+        if ($raw !== $all) {
+            return $raw;
+        }
+        $normalized = $this->normalizedPath();
+
+        return $normalized === $this->path ? $raw : @preg_match($pattern, $normalized) === 1;
+    }
+
+    public static function normalizePath(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        $segments = [];
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+            if ($segment === '..') {
+                array_pop($segments);
+                continue;
+            }
+            $segments[] = $segment;
+        }
+        $trailing = $segments !== [] && preg_match('#/(?:\.\.?)?$#D', $path) === 1;
+
+        return '/' . implode('/', $segments) . ($trailing ? '/' : '');
     }
 
     public function header(string $name, string $default = ''): string

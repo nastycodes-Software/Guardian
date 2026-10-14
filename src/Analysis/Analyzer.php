@@ -184,7 +184,7 @@ final class Analyzer
             if (!is_array($ex)) {
                 continue;
             }
-            if (isset($ex['path']) && @preg_match((string) $ex['path'], $request->path) !== 1) {
+            if (isset($ex['path']) && !$request->pathMatches((string) $ex['path'], true)) {
                 continue;
             }
             if (isset($ex['methods']) && !in_array($request->method, array_map('strtoupper', (array) $ex['methods']), true)) {

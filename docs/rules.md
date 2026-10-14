@@ -76,6 +76,10 @@ An exception discards matching signals before scoring. All conditions you give m
 Keep exceptions **narrow**. Name the path, the inputs and the signal groups. An exception
 without `inputs` and `signals` silences everything on that path.
 
+An exception's `path` must match both the client's spelling of the path and the normalized path
+the web server routes (dot segments resolved, repeated slashes folded). A request for
+`/admin/posts/../../search` therefore does not inherit the exceptions of `/admin/posts/`.
+
 ## Weights
 
 ```php
@@ -114,7 +118,7 @@ When several patterns match, the last one wins.
 | Key | Meaning |
 |---|---|
 | `id` | Signal id becomes `rule.<id>` |
-| `path` | Regex on the decoded path |
+| `path` | Regex on the decoded path. Matches if the client's spelling or the normalized path (`//admin`, `/x/../admin` → `/admin`) matches. |
 | `methods` | HTTP methods |
 | `ip` / `not_ip` | The client is in / not in these IPs or CIDRs |
 | `header` | `['header-name' => '/regex/']`. All must match. |

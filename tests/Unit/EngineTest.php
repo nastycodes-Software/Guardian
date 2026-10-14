@@ -78,6 +78,37 @@ final class EngineTest extends TestCase
         self::assertSame(Action::BLOCK, $e->process(self::get('/', '198.51.100.1', ['User-Agent' => 'BadBot/1.0']))->action);
     }
 
+    public function testPathPoliciesCannotBeDodgedWithAlternativeSpellings(): void
+    {
+        $sqli = '?q=' . rawurlencode("1' OR '1'='1");
+        $e = $this->engine(['allow' => ['paths' => ['#^/health#']], 'deny' => ['paths' => ['#^/admin#']]]);
+        self::assertSame('allowlisted', $e->process(self::get('/health/live'))->reason);
+        foreach (['/health/../search', '/health/..%2Fsearch', '/health/%2e%2e/search', '/health/..\search'] as $i => $path) {
+            self::assertSame(Action::BLOCK, $e->process(self::get($path . $sqli, '198.51.100.' . (20 + $i)))->action, $path);
+        }
+        foreach (['/admin', '//admin', '/./admin', '/static/../admin', '/static/..%2Fadmin', '\admin'] as $i => $path) {
+            $d = $e->process(self::get($path, '198.51.100.' . (30 + $i)));
+            self::assertSame(Action::BLOCK, $d->action, $path);
+            self::assertSame('policy.deny_path', $d->signals[0]->id, $path);
+        }
+    }
+
+    public function testExceptionsApplyOnlyToThePathTheServerRuns(): void
+    {
+        $e = $this->engine(['exceptions' => [['path' => '#^/admin/posts/#', 'signals' => ['sqli.*']]]]);
+        $sqli = '?q=' . rawurlencode("1' OR '1'='1");
+        self::assertSame(Action::ALLOW, $e->process(self::get('/admin/posts/1' . $sqli))->action);
+        self::assertSame(Action::BLOCK, $e->process(self::get('/admin/posts/../../search' . $sqli, '198.51.100.21'))->action);
+    }
+
+    public function testVirtualPatchesMatchEverySpellingOfThePath(): void
+    {
+        $e = $this->engine(['rules' => [['id' => 'admin', 'path' => '#^/admin#', 'score' => 100]]]);
+        foreach (['/admin', '//admin', '/x/../admin'] as $i => $path) {
+            self::assertSame(Action::BLOCK, $e->process(self::get($path, '198.51.100.' . (40 + $i)))->action, $path);
+        }
+    }
+
     public function testRepeatedAttacksEscalateToBanWithDoublingDuration(): void
     {
         $e = $this->engine();
@@ -149,6 +180,16 @@ final class EngineTest extends TestCase
         }
         self::assertSame(Action::THROTTLE, $e->process($post())->action);
         self::assertSame(Action::ALLOW, $e->process(self::get('/login'))->action, 'GET of the login page is not an attempt');
+    }
+
+    public function testLoginRateLimitCoversAlternativeSpellings(): void
+    {
+        $e = $this->engine(['rate_limit' => ['login' => ['max' => 3, 'window' => 300]]]);
+        $last = null;
+        foreach (['/login', '//login', '/./login', '/x/../login'] as $path) {
+            $last = $e->process(Request::create('POST', $path, self::BROWSER, ['log' => 'admin', 'pwd' => 'guess'], [], '198.51.100.5'))->action;
+        }
+        self::assertSame(Action::THROTTLE, $last);
     }
 
     public function testNotFoundEnumerationLeadsToBan(): void
