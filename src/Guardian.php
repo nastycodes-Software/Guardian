@@ -161,9 +161,19 @@ final class Guardian
         $this->request = $request;
         $responder = new Responder($this->config);
 
-        // Proof-of-work solution submitted by the challenge page.
+        // Proof-of-work solution submitted by the challenge page. It goes through the same policy
+        // as any request first: deny lists, bans and rate limits must not be skipped by adding
+        // the solution header.
         $solution = $request->header(strtolower(Responder::SOLUTION_HEADER));
         if ($solution !== '' && $request->method === 'POST') {
+            $decision = $this->engine->process($request);
+            $this->decision = $decision;
+            if ($decision->action->interrupts() && $decision->enforced) {
+                $this->log($decision, $request);
+
+                return $responder->forDecision($decision, $request);
+            }
+
             return $this->acceptSolution($request, $solution);
         }
 
@@ -190,6 +200,9 @@ final class Guardian
         $key = $this->engine->clientKey($request->ip);
         $parts = explode('|', $solution, 2);
         $error = count($parts) === 2 ? $this->pow()->verify($parts[0], $parts[1], $key) : 'malformed';
+        if ($error === null && !$this->engine->consumeChallenge((string) $this->pow()->challengeId($parts[0]), $this->config->int('challenge.token_ttl') + 60)) {
+            $error = 'replayed';
+        }
         $headers = ['Cache-Control' => 'no-store', 'Content-Type' => 'text/plain'];
         if ($error !== null) {
             $this->engine->reportIncident($request->ip, 10, 'Invalid proof-of-work submission');

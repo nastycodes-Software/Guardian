@@ -55,3 +55,7 @@ The first release.
   Before, `/health/../search` inherited an allow-list entry for `/health`, `//admin` or
   `/static/../admin` escaped a deny entry for `/admin`, `//wp-login.php` escaped the login rate
   limit, and `/admin/posts/../../search` inherited the exceptions of `/admin/posts/`.
+- Proof-of-work solutions are single-use. Before, one solved challenge could be replayed until the
+  token expired, and every replay halved the client's threat score, which let an attacker
+  interleave replays with attacks and never reach the ban threshold. Solution submissions now
+  also pass deny lists, bans and rate limits instead of skipping the engine.

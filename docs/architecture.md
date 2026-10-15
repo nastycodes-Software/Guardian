@@ -120,11 +120,17 @@ than to all traffic.
 ```
 token = base64url(clientKey | difficulty | expiry | random) . HMAC(secret, …)
 client finds nonce: leading_zero_bits(SHA-256(token . nonce)) ≥ difficulty
-POST X-Guardian-Solution: token|nonce   →   verify HMAC, expiry, client, work
+POST X-Guardian-Solution: token|nonce   →   policy (deny lists, bans, rate limits),
+                                            verify HMAC, expiry, client, work, not spent before
 → 204, Set-Cookie: clearance = HMAC(secret, clientKey | UA hash | expiry)
 ```
 
-- **Stateless.** No pending challenges are stored, so challenge floods cannot exhaust storage.
+- **Stateless issuing, single-use solutions.** No pending challenges are stored, so challenge
+  floods cannot exhaust storage. Only the id of a challenge that was actually solved is kept,
+  until the token expires, so one solution cannot be replayed to mint more clearances or to keep
+  halving the threat score.
+- **Not a side door.** A solution submission passes deny lists, bans and rate limits like any
+  other request before it is verified.
 - **Bound to the client and the user agent.** A clearance cookie cannot be harvested and replayed
   from a different address or a different bot.
 - **Tamper-proof.** The difficulty is inside the HMAC.

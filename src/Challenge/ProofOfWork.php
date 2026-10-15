@@ -13,7 +13,8 @@ namespace Guardian\Challenge;
  * stops HTTP-library bots outright (they do not execute JavaScript). On success the client
  * receives an HMAC-signed clearance cookie bound to its identity and User-Agent.
  *
- * No server-side storage is needed for either token.
+ * No server-side storage is needed for either token, except the ids of challenges already
+ * solved: {@see challengeId()} lets the caller refuse a replayed solution.
  */
 final class ProofOfWork
 {
@@ -59,6 +60,17 @@ final class ProofOfWork
         }
 
         return null;
+    }
+
+    /**
+     * The random id of a validly signed challenge token, or null. Tokens are stateless, so the
+     * caller records spent ids to make every solution single-use.
+     */
+    public function challengeId(string $token): ?string
+    {
+        $id = $this->unsign('pow', $token)['r'] ?? null;
+
+        return is_string($id) && $id !== '' ? $id : null;
     }
 
     public function clearance(string $clientKey, string $userAgent, int $ttl, ?float $now = null): string

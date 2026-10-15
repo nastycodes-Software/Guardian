@@ -245,6 +245,18 @@ final class InfrastructureTest extends TestCase
         self::assertNotNull($pow->verify($token, $bad . 'zz', '198.51.100.1'));
     }
 
+    public function testChallengeIdOnlyForValidTokens(): void
+    {
+        $pow = new ProofOfWork(str_repeat('s', 32));
+        $a = $pow->issue('198.51.100.1', 8, 300);
+        $b = $pow->issue('198.51.100.1', 8, 300);
+        self::assertNotNull($pow->challengeId($a));
+        self::assertNotSame($pow->challengeId($a), $pow->challengeId($b));
+        self::assertNull($pow->challengeId($a . 'x'));
+        self::assertNull((new ProofOfWork(str_repeat('t', 32)))->challengeId($a));
+        self::assertNull($pow->challengeId($pow->clearance('198.51.100.1', 'ua', 60)), 'a clearance is not a challenge');
+    }
+
     public function testClearanceCookie(): void
     {
         $pow = new ProofOfWork(str_repeat('s', 32));

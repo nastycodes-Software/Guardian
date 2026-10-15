@@ -118,4 +118,50 @@ final class KernelTest extends TestCase
         $forged = $g->handle(Request::create('POST', '/', [Responder::SOLUTION_HEADER => $token . '|wrong'] + self::BROWSER, [], [], $ip));
         self::assertSame(403, $forged?->status);
     }
+
+    public function testSolutionCannotBeReplayed(): void
+    {
+        $g = $this->guardian();
+        $ip = '198.51.100.15';
+        $g->engine()->reportIncident($ip, 140, 'test');
+        [$token, $nonce] = $this->solveChallenge($g, $ip);
+        $submit = fn () => $g->handle(Request::create('POST', '/', [Responder::SOLUTION_HEADER => $token . '|' . $nonce] + self::BROWSER, [], [], $ip));
+
+        self::assertSame(204, $submit()?->status);
+        $afterFirst = (float) $g->engine()->clientState($ip)['rep'];
+        for ($i = 0; $i < 5; $i++) {
+            self::assertSame(403, $submit()?->status, 'a spent solution must not mint another clearance');
+        }
+        self::assertGreaterThanOrEqual($afterFirst, (float) $g->engine()->clientState($ip)['rep'], 'replays must not halve the threat score again');
+    }
+
+    public function testSolutionSubmissionRespectsBansAndDenyLists(): void
+    {
+        $g = $this->guardian(['deny' => ['ips' => ['192.0.2.0/24']]]);
+        $ip = '198.51.100.16';
+        $g->engine()->reportIncident($ip, 65, 'test');
+        [$token, $nonce] = $this->solveChallenge($g, $ip);
+        $g->engine()->ban($ip, 600, 'test ban');
+
+        $banned = $g->handle(Request::create('POST', '/', [Responder::SOLUTION_HEADER => $token . '|' . $nonce] + self::BROWSER, [], [], $ip));
+        self::assertSame(403, $banned?->status);
+        self::assertSame(Action::BAN, $g->decision()?->action);
+        self::assertArrayNotHasKey('Set-Cookie', $banned->headers);
+
+        $denied = $g->handle(Request::create('POST', '/', [Responder::SOLUTION_HEADER => 'x|y'] + self::BROWSER, [], [], '192.0.2.5'));
+        self::assertSame(Action::BLOCK, $g->decision()?->action);
+        self::assertArrayNotHasKey('Set-Cookie', $denied?->headers ?? []);
+    }
+
+    /** @return array{string, string} */
+    private function solveChallenge(Guardian $g, string $ip): array
+    {
+        $page = $g->handle(Request::create('GET', '/', self::BROWSER, [], [], $ip));
+        self::assertSame(Action::CHALLENGE, $g->decision()?->action);
+        self::assertSame(1, preg_match('/var T="([^"]+)",D=(\d+)/', (string) $page?->body, $m));
+        $nonce = \Guardian\Challenge\ProofOfWork::solve($m[1], (int) $m[2]);
+        self::assertNotNull($nonce);
+
+        return [$m[1], $nonce];
+    }
 }

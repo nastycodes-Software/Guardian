@@ -326,6 +326,22 @@ final class Engine
         return $s;
     }
 
+    /**
+     * Mark a solved challenge as spent. Returns false if it was spent before: replaying one
+     * solution must neither mint further clearances nor halve the threat score again.
+     */
+    public function consumeChallenge(string $id, int $ttl): bool
+    {
+        $fresh = false;
+        $this->store->update('pow:' . $id, static function (?array $s) use (&$fresh): array {
+            $fresh = $s === null;
+
+            return ['spent' => true];
+        }, max(1, $ttl));
+
+        return $fresh;
+    }
+
     /** Reward a solved challenge: halve the client's threat score. */
     public function rewardChallenge(string $ip): void
     {
