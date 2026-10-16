@@ -128,6 +128,9 @@ final class Analyzer
         if ($this->collector->wasTruncated()) {
             $signals[] = new Signal('protocol.too_many_inputs', 'protocol', 30.0, 'More parameters than the inspection limit (inspect.max_inputs)', 'request');
         }
+        if ($this->collector->wasIncomplete()) {
+            $signals[] = new Signal('protocol.inspection_limit', 'protocol', 30.0, 'Request content larger than the inspection limits (inspect.max_body_bytes, inspect.max_scan_bytes); part of it was not inspected', 'request');
+        }
 
         $signals = $this->applyExceptions($request, $this->dedupe($signals));
         $signals = $this->applyWeights($signals);

@@ -59,3 +59,8 @@ The first release.
   token expired, and every replay halved the client's threat score, which let an attacker
   interleave replays with attacks and never reach the ban threshold. Solution submissions now
   also pass deny lists, bans and rate limits instead of skipping the engine.
+- Values longer than `inspect.max_value_length` are inspected completely, in overlapping windows,
+  up to the new per-request budget `inspect.max_scan_bytes`. Before, only the first and last
+  32 KiB were inspected, so padding on both sides hid a payload in the middle. Bodies cut at
+  `inspect.max_body_bytes` and values past the budget now score `protocol.inspection_limit`, as
+  the documentation already promised.

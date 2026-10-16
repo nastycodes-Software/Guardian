@@ -25,6 +25,11 @@ final class Input
     ) {
     }
 
+    public function withValue(string $value): self
+    {
+        return new self($this->source, $this->name, $value, $this->isKey);
+    }
+
     /** Location label used in signals, logs and exception rules, e.g. "query:id" or "body:user.email". */
     public function location(): string
     {

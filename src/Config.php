@@ -209,7 +209,8 @@ final class Config
                 'keys' => true,
                 'headers' => ['user-agent', 'referer', 'x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'origin', 'x-api-version', 'accept-language'],
                 'max_inputs' => 1000,
-                'max_value_length' => 65536,
+                'max_value_length' => 65536,   // longer values are inspected in overlapping windows of this size
+                'max_scan_bytes' => 1048576,   // per request, for those windows; beyond it the request scores
                 'max_body_bytes' => 1048576,
                 'max_json_depth' => 32,
             ],

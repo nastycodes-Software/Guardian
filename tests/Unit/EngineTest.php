@@ -109,6 +109,18 @@ final class EngineTest extends TestCase
         }
     }
 
+    public function testPaddingCannotHideAPayloadInTheMiddleOfALongValue(): void
+    {
+        $pad = str_repeat('lorem ipsum ', 10_000);
+        $payload = "x' UNION SELECT password FROM users-- ";
+        $e = $this->engine();
+        $form = Request::create('POST', '/comment', self::BROWSER, ['text' => $pad . $payload . $pad], [], '198.51.100.50');
+        self::assertSame(Action::BLOCK, $e->process($form)->action);
+        $json = Request::create('POST', '/api', ['Content-Type' => 'application/json'] + self::BROWSER, (string) json_encode(['text' => $pad . $payload . $pad]), [], '198.51.100.51');
+        self::assertSame(Action::BLOCK, $e->process($json)->action);
+        self::assertSame(Action::ALLOW, $e->process(Request::create('POST', '/comment', self::BROWSER, ['text' => $pad . $pad], [], '198.51.100.52'))->action);
+    }
+
     public function testRepeatedAttacksEscalateToBanWithDoublingDuration(): void
     {
         $e = $this->engine();

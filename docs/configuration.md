@@ -114,8 +114,9 @@ and asset requests from a challenged client get a 429 with `Retry-After`.
 | `query`, `body`, `cookies`, `path`, `files`, `keys` | `true` | Input sources to inspect. `keys` covers parameter names (`?$where=`, `a[__proto__]`). |
 | `headers` | `user-agent`, `referer`, `x-forwarded-for`, `x-forwarded-host`, `x-real-ip`, `origin`, `x-api-version`, `accept-language` | Headers whose values are inspected like inputs. |
 | `max_inputs` | `1000` | Inputs inspected per request. Beyond that, the request scores `protocol.too_many_inputs`. |
-| `max_value_length` | `65536` | Longer values are inspected as head and tail windows, so padding cannot hide a payload at the end. |
-| `max_body_bytes` | `1048576` | Raw bodies larger than this are not inspected. |
+| `max_value_length` | `65536` | Longer values are inspected completely, in overlapping windows of this size, so padding cannot hide a payload anywhere in the value. |
+| `max_scan_bytes` | `1048576` | Bytes of such over-long values inspected per request. Beyond the budget only the tail of a value is inspected, and the request scores `protocol.inspection_limit`. |
+| `max_body_bytes` | `1048576` | Raw (non-form) bodies are read up to this size. A longer body scores `protocol.inspection_limit`, except binary media types (`image/*`, `audio/*`, `video/*`, `application/octet-stream`, archives, PDF), whose head and tail only are inspected. |
 | `max_json_depth` | `32` | |
 
 Form and JSON bodies are parsed. `php://input` stays readable for your application.

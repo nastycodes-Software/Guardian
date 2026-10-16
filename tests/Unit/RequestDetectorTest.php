@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Guardian\Tests\Unit;
 
+use Guardian\Analysis\Analyzer;
 use Guardian\Config;
 use Guardian\Detection\BotDetector;
 use Guardian\Detection\ProtocolDetector;
@@ -120,6 +121,62 @@ final class RequestDetectorTest extends TestCase
 
         $long = Request::create('GET', '/?q=' . str_repeat('a', 1000) . 'UNION', [], [], [], '1.2.3.4', $config);
         $inputs = (new InputCollector($config))->collect($long);
-        self::assertStringEndsWith('UNION', $inputs[0]->value, 'tail of an oversized value must still be inspected');
+        self::assertStringEndsWith('UNION', end($inputs)->value, 'tail of an oversized value must still be inspected');
+    }
+
+    public function testOversizedValuesAreInspectedCompletely(): void
+    {
+        $config = new Config(['inspect' => ['max_value_length' => 1000]]);
+        $value = str_repeat('a', 2500) . 'NEEDLE' . str_repeat('b', 2500);
+        $collector = new InputCollector($config);
+        $inputs = $collector->collect(Request::create('POST', '/', [], ['t' => $value]));
+        self::assertGreaterThan(1, count($inputs));
+        foreach ($inputs as $input) {
+            self::assertSame('body:t', $input->location());
+            self::assertLessThanOrEqual(1000, strlen($input->value));
+        }
+        self::assertCount(1, array_filter($inputs, static fn (Input $i) => str_contains($i->value, 'NEEDLE')), 'the middle is inspected');
+        self::assertStringEndsWith('b', end($inputs)->value);
+        self::assertFalse($collector->wasIncomplete());
+
+        // Every offset is covered by a window that also holds the following 200 bytes.
+        for ($pos = 0; $pos < strlen($value) - 200; $pos += 97) {
+            $needle = substr($value, 0, $pos) . 'X' . str_repeat('y', 199);
+            $padded = $needle . substr($value, strlen($needle));
+            $found = array_filter((new InputCollector($config))->collect(Request::create('POST', '/', [], ['t' => $padded])), static fn (Input $i) => str_contains($i->value, 'X' . str_repeat('y', 199)));
+            self::assertNotSame([], $found, "payload at offset {$pos}");
+        }
+    }
+
+    public function testScanBudgetIsBoundedAndFlagged(): void
+    {
+        $config = new Config(['inspect' => ['max_value_length' => 1000, 'max_scan_bytes' => 3000]]);
+        $collector = new InputCollector($config);
+        $inputs = $collector->collect(Request::create('POST', '/', [], ['t' => str_repeat('a', 10_000) . 'TAIL']));
+        self::assertTrue($collector->wasIncomplete());
+        self::assertLessThanOrEqual(5, count($inputs));
+        self::assertStringEndsWith('TAIL', end($inputs)->value, 'the tail is inspected even past the budget');
+
+        $signals = (new Analyzer($config))->analyze(Request::create('POST', '/', [], ['t' => str_repeat('a', 10_000)]))->signals;
+        self::assertContains('protocol.inspection_limit', self::ids($signals));
+    }
+
+    public function testOversizedBodies(): void
+    {
+        $config = new Config(['inspect' => ['max_body_bytes' => 2000, 'max_value_length' => 1000]]);
+        $json = Request::create('POST', '/api', ['Content-Type' => 'text/plain'], str_repeat('a', 2001));
+        $collector = new InputCollector($config);
+        $collector->collect($json);
+        self::assertTrue($collector->wasIncomplete(), 'a body cut at max_body_bytes is flagged');
+
+        $upload = Request::create('PUT', '/upload', ['Content-Type' => 'application/octet-stream'], str_repeat("", 50_000));
+        $collector = new InputCollector($config);
+        $inputs = $collector->collect($upload);
+        self::assertFalse($collector->wasIncomplete(), 'binary uploads are not flagged');
+        self::assertCount(1, array_filter($inputs, static fn (Input $i) => $i->source === Input::RAW), 'binary bodies keep head and tail windows only');
+
+        $svg = Request::create('PUT', '/upload', ['Content-Type' => 'image/svg+xml'], str_repeat(' ', 5000) . '<svg onload=alert(1)>' . str_repeat(' ', 5000));
+        $inputs = (new InputCollector($config))->collect($svg);
+        self::assertNotSame([], array_filter($inputs, static fn (Input $i) => str_contains($i->value, 'onload')), 'SVG is markup, not binary');
     }
 }
