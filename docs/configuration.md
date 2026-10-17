@@ -102,7 +102,7 @@ same rule covers `rate_limit.login.paths` and rule paths (either form) and excep
 | `token_ttl` | `300` | Seconds a challenge stays solvable. |
 | `clearance_ttl` | `3600` | Lifetime of the clearance cookie. It is bound to the client and its user agent. |
 | `cookie` | `__guardian_clearance` | Cookie name. |
-| `verify_crawlers` | `true` | Verify user agents of the Google, Bing, Apple, DuckDuckGo, Yandex and Baidu crawlers by forward-confirmed reverse DNS. Results are cached for 24h. Lookups happen only for clients claiming to be crawlers. |
+| `verify_crawlers` | `true` | Verify user agents of the Google, Bing, Apple, DuckDuckGo, Yandex and Baidu crawlers by forward-confirmed reverse DNS against the domains only the search engine controls (for Google `googlebot.com` and `google.com`, not the cloud-customer domain `googleusercontent.com`). Results are cached for 24h per address and crawler. Lookups happen only for clients claiming to be crawlers. |
 
 The challenge is only offered to requests that look like browser page navigations. XHR, API
 and asset requests from a challenged client get a 429 with `Retry-After`.

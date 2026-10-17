@@ -64,3 +64,8 @@ The first release.
   32 KiB were inspected, so padding on both sides hid a payload in the middle. Bodies cut at
   `inspect.max_body_bytes` and values past the budget now score `protocol.inspection_limit`, as
   the documentation already promised.
+- Crawler verification no longer accepts `googleusercontent.com` reverse DNS for Googlebot. Every
+  Google Cloud VM resolves to `*.bc.googleusercontent.com` and forward-confirms, so any attacker
+  with a VM and a Googlebot user agent skipped the proof-of-work challenge. Verification results
+  are now cached per crawler, so an address verified as one search engine is not taken as
+  another.

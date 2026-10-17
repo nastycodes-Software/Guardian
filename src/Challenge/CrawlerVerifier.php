@@ -18,9 +18,14 @@ use Guardian\Storage\Store;
  */
 class CrawlerVerifier
 {
+    /**
+     * Only domains whose PTR records the search engine alone controls. In particular not
+     * googleusercontent.com: every Google Cloud VM reverse-resolves to *.bc.googleusercontent.com
+     * and forward-confirms, so anyone could rent a "verified Googlebot" for a few cents.
+     */
     private const SUFFIXES = [
-        'googlebot' => ['.googlebot.com', '.google.com', '.googleusercontent.com'],
-        'google' => ['.googlebot.com', '.google.com', '.googleusercontent.com'],
+        'googlebot' => ['.googlebot.com', '.google.com'],
+        'google' => ['.googlebot.com', '.google.com'],
         'adsbot' => ['.google.com'],
         'mediapartners' => ['.googlebot.com', '.google.com'],
         'bingbot' => ['.search.msn.com'],
@@ -51,17 +56,19 @@ class CrawlerVerifier
         if ($claimed === null) {
             return null;
         }
-        $suffixes = null;
-        foreach (self::SUFFIXES as $needle => $list) {
+        $family = null;
+        foreach (array_keys(self::SUFFIXES) as $needle) {
             if (str_contains($claimed, $needle)) {
-                $suffixes = $list;
+                $family = $needle;
                 break;
             }
         }
-        if ($suffixes === null) {
+        if ($family === null) {
             return null; // social preview bots etc. publish no DNS scheme
         }
-        $cacheKey = 'crawler:' . $ip;
+        $suffixes = self::SUFFIXES[$family];
+        // Per crawler family: an address verified as one search engine is not another one.
+        $cacheKey = 'crawler:' . $family . ':' . $ip;
         $cached = $this->store->get($cacheKey);
         if ($cached !== null) {
             return (bool) $cached['ok'];
@@ -86,8 +93,8 @@ class CrawlerVerifier
         if (!IpUtils::isValid($ip)) {
             return false;
         }
-        $host = @gethostbyaddr($ip);
-        if (!is_string($host) || $host === $ip) {
+        $host = $this->reverse($ip);
+        if ($host === null || $host === $ip) {
             // No PTR record or the resolver failed. The published crawler ranges all have PTR
             // records, but a resolver outage must not mark a real crawler as fake for a day.
             return null;
@@ -103,25 +110,48 @@ class CrawlerVerifier
         if (!$match) {
             return false;
         }
-        if (IpUtils::isIpv6($ip)) {
-            $records = @dns_get_record($host, DNS_AAAA);
-            if ($records === false || $records === []) {
-                return null;
+        $addresses = $this->forward($host, IpUtils::isIpv6($ip));
+        if ($addresses === null) {
+            return null;
+        }
+        $bin = inet_pton($ip);
+        foreach ($addresses as $address) {
+            if (@inet_pton($address) === $bin) {
+                return true;
             }
-            foreach ($records as $r) {
-                if (isset($r['ipv6']) && inet_pton($r['ipv6']) === inet_pton($ip)) {
-                    return true;
+        }
+
+        return false;
+    }
+
+    /** PTR lookup; null when there is no answer. */
+    protected function reverse(string $ip): ?string
+    {
+        $host = @gethostbyaddr($ip);
+
+        return is_string($host) && $host !== '' ? $host : null;
+    }
+
+    /**
+     * A or AAAA lookup; null when there is no answer.
+     *
+     * @return list<string>|null
+     */
+    protected function forward(string $host, bool $ipv6): ?array
+    {
+        if ($ipv6) {
+            $records = @dns_get_record($host, DNS_AAAA);
+            $addresses = [];
+            foreach (is_array($records) ? $records : [] as $r) {
+                if (isset($r['ipv6']) && is_string($r['ipv6'])) {
+                    $addresses[] = $r['ipv6'];
                 }
             }
 
-            return false;
+            return $addresses === [] ? null : $addresses;
         }
-
         $addresses = @gethostbynamel($host);
-        if ($addresses === false) {
-            return null;
-        }
 
-        return in_array($ip, $addresses, true);
+        return is_array($addresses) && $addresses !== [] ? $addresses : null;
     }
 }

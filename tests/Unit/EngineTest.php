@@ -292,6 +292,38 @@ final class EngineTest extends TestCase
         self::assertNotContains('bot.fake_crawler', array_map(static fn ($s) => $s->id, $unknown->signals));
     }
 
+    public function testCrawlerVerificationOnlyTrustsSearchEngineDomains(): void
+    {
+        $dns = new class(new MemoryStore()) extends CrawlerVerifier {
+            /** @var array<string, string> */
+            public array $ptr = [
+                '66.249.66.1' => 'crawl-66-249-66-1.googlebot.com',
+                '34.1.2.3' => '3.2.1.34.bc.googleusercontent.com',  // any Google Cloud VM
+                '157.55.39.1' => 'msnbot-157-55-39-1.search.msn.com',
+                '203.0.113.9' => 'crawl.googlebot.com.attacker.example',
+            ];
+
+            protected function reverse(string $ip): ?string
+            {
+                return $this->ptr[$ip] ?? null;
+            }
+
+            protected function forward(string $host, bool $ipv6): ?array
+            {
+                $ip = array_search($host, $this->ptr, true);
+
+                return $ip === false ? null : [(string) $ip];
+            }
+        };
+        $google = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+        $bing = 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)';
+        self::assertTrue($dns->verify('66.249.66.1', $google));
+        self::assertFalse($dns->verify('34.1.2.3', $google), 'a forward-confirmed Google Cloud VM is not Googlebot');
+        self::assertFalse($dns->verify('203.0.113.9', $google));
+        self::assertTrue($dns->verify('157.55.39.1', $bing));
+        self::assertFalse($dns->verify('66.249.66.1', $bing), 'a verified Googlebot address is not a verified Bingbot');
+    }
+
     public function testExceptionsAndWeights(): void
     {
         $e = $this->engine([
