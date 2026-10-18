@@ -41,9 +41,10 @@ final class Application
     private Config $config;
     private ?string $configFile;
 
-    public function __construct(?string $configFile = null)
+    /** @param resource|null $out */
+    public function __construct(?string $configFile = null, $out = null)
     {
-        $this->out = STDOUT;
+        $this->out = $out ?? STDOUT;
         $this->configFile = $configFile ?? Guardian::defaultConfigFile();
     }
 
@@ -528,9 +529,24 @@ final class Application
 
     private function line(string $text): int
     {
-        fwrite($this->out, $text . PHP_EOL);
+        fwrite($this->out, self::printable($text) . PHP_EOL);
 
         return 0;
+    }
+
+    /**
+     * Neutralise terminal control sequences. Much of what the CLI prints (user agents, URIs, ban
+     * reasons, input names) comes from attackers; an ESC or C1 sequence in it could rewrite the
+     * operator's terminal, hide lines or retitle the window.
+     */
+    public static function printable(string $text): string
+    {
+        $text = preg_replace('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', '?', $text) ?? '';
+        if (preg_match('//u', $text) !== 1) {
+            $text = preg_replace('/[\x80-\xFF]/', '?', $text) ?? ''; // invalid UTF-8: keep ASCII only
+        }
+
+        return $text;
     }
 
     /**

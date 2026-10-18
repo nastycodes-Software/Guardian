@@ -69,3 +69,7 @@ The first release.
   with a VM and a Googlebot user agent skipped the proof-of-work challenge. Verification results
   are now cached per crawler, so an address verified as one search engine is not taken as
   another.
+- The CLI neutralises terminal control characters (C0, DEL, C1) in everything it prints. User
+  agents, URIs, ban reasons and input names come from clients, and `client`, `bans`, `log` and
+  `check` printed them unfiltered, so an ESC sequence in a User-Agent could rewrite the
+  operator's terminal.
