@@ -20,6 +20,7 @@ with access to the storage directory, so it sees the same state.
 | `client IP` | Show the tracked state: score, counters, categories, strikes. |
 | `log [--limit=N] [--action=block\|ban\|challenge\|throttle\|allow] [--ip=IP]` | Show recent events. |
 | `report [--days=N]` | Summary of the event log: events per action, attack categories, top signals, top clients. |
+| `report --html=FILE [--days=N]` | Write the same period as one self-contained HTML page (German, nasty.codes design): figures, timeline, active bans, attack types, clients, signals, attacked paths and the latest 500 events with filter and search. Up to 31 days. See below. |
 | `purge` | Delete expired state and log files older than `log.retention_days`. |
 | `bench [--iterations=N]` | Measure per-request overhead for typical requests with each available store. |
 | `version` | Print the version. |
@@ -44,3 +45,19 @@ form or JSON bodies.
 
 The `apcu` store lives in the web server's memory, so the CLI cannot see it.
 `bans`, `client` and `unban` then have nothing to work with.
+
+## HTML report
+
+```sh
+php bin/guardian report --html=/tmp/guardian.html --days=7
+```
+
+The page needs nothing but a browser: no server, no external fonts or scripts, no cookies.
+A Content-Security-Policy limits it to its own inline style and script, and every logged value
+is escaped, because the event log is full of attacker input. Fonts are taken from the system
+when installed (Bricolage Grotesque, Instrument Sans, Instrument Serif, JetBrains Mono) and fall
+back to system fonts otherwise.
+
+The report lists client addresses and request details, so the file is written with mode `0640`.
+Run the command as the web server's user, like every other command that reads the storage, and
+copy the file somewhere you can download it from. Do not put it in a web root.

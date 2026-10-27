@@ -55,4 +55,27 @@ final class CliTest extends TestCase
         self::assertStringContainsString('User-Agent   : Mozilla/5.0 ?]0;pwned??[2J?[1A', $printed);
         self::assertDoesNotMatchRegularExpression('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/', $printed, 'only line breaks remain');
     }
+
+    public function testWritesAnHtmlReport(): void
+    {
+        $config = $this->dir . '/config.php';
+        file_put_contents($config, '<?php return ' . var_export(['storage' => ['driver' => 'file', 'path' => $this->dir . '/var']], true) . ';');
+        $guardian = Guardian::create(Config::fromFile($config));
+        $request = Request::create('GET', '/?q=' . rawurlencode("1' OR '1'='1"), ['User-Agent' => 'curl/8.4.0'], [], [], '198.51.100.9');
+        $guardian->eventLog()->record($guardian->engine()->process($request), $request, 'protect');
+        $guardian->engine()->ban('203.0.113.50', 600, 'manual ban');
+
+        $out = fopen('php://memory', 'w+b');
+        self::assertIsResource($out);
+        $file = $this->dir . '/report.html';
+        $code = (new Application($config, $out))->run(['guardian', 'report', '--html=' . $file, '--days=1']);
+        rewind($out);
+
+        self::assertSame(0, $code);
+        self::assertStringContainsString('Wrote ' . $file . ' (1 events, 1 active bans, last 1 day(s)).', (string) stream_get_contents($out));
+        $html = (string) file_get_contents($file);
+        self::assertStringContainsString('198.51.100.9', $html);
+        self::assertStringContainsString('203.0.113.50', $html);
+        self::assertStringContainsString('sqli.', $html);
+    }
 }

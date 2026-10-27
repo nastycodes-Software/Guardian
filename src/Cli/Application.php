@@ -11,6 +11,7 @@ use Guardian\Config;
 use Guardian\Engine;
 use Guardian\Guardian;
 use Guardian\Http\Request;
+use Guardian\Report\HtmlReport;
 use Guardian\Storage\MemoryStore;
 use Guardian\Storage\StoreFactory;
 
@@ -29,7 +30,7 @@ final class Application
         'unban' => 'Lift a ban and reset the threat score: unban IP',
         'client' => 'Show the tracked state of a client: client IP',
         'log' => 'Show recent events [--limit=N] [--action=block|ban|challenge|throttle|allow] [--ip=IP]',
-        'report' => 'Summarise events [--days=N]',
+        'report' => 'Summarise events [--days=N] [--html=FILE for a self-contained HTML report]',
         'purge' => 'Delete expired state and old log files',
         'selftest' => 'Verify the installation and detection engine',
         'bench' => 'Measure per-request overhead [--iterations=N]',
@@ -370,6 +371,9 @@ final class Application
     private function report(array $opts): int
     {
         $days = max(1, (int) ($opts['days'] ?? 1));
+        if (isset($opts['html'])) {
+            return $this->htmlReport($days, $opts['html']);
+        }
         $since = time() - $days * 86400;
         $actions = $ips = $signals = $cats = [];
         $total = 0;
@@ -395,6 +399,55 @@ final class Application
                 $this->line(sprintf('  %6d  %s', $v, $k));
             }
         }
+
+        return 0;
+    }
+
+    private function htmlReport(int $days, string|bool $target): int
+    {
+        if (!is_string($target) || $target === '') {
+            throw new \InvalidArgumentException('--html needs a file name: report --html=FILE [--days=N]');
+        }
+        $days = min($days, 31);
+        $now = time();
+        $since = $now - $days * 86400;
+        $events = $hosts = [];
+        foreach ($this->guardian()->eventLog()->read($days + 1) as $e) {
+            if (strtotime((string) ($e['time'] ?? '')) < $since) {
+                continue;
+            }
+            $events[] = $e;
+            $host = strtolower((string) ($e['host'] ?? ''));
+            if ($host !== '') {
+                $hosts[$host] = ($hosts[$host] ?? 0) + 1;
+            }
+        }
+        $bans = [];
+        foreach (StoreFactory::create($this->config)->scan('c:') as $key => $state) {
+            if (ClientTracker::isBanned($state, (float) $now)) {
+                $bans[] = [
+                    'client' => (string) ($state['ip'] ?? substr($key, 2)),
+                    'remaining' => (int) ((float) $state['ban'] - $now),
+                    'strikes' => (int) ($state['strikes'] ?? 0),
+                    'reason' => (string) ($state['banReason'] ?? ''),
+                ];
+            }
+        }
+        usort($bans, static fn ($a, $b) => $b['remaining'] <=> $a['remaining']);
+        arsort($hosts);
+        $root = $this->config->get('platform_root');
+        $site = match (true) {
+            $hosts !== [] => (string) array_key_first($hosts),
+            is_string($root) && $root !== '' => basename(rtrim($root, '/\\')),
+            default => 'Guardian',
+        };
+
+        $html = (new HtmlReport($events, $bans, $site, $this->config->mode(), $days, $now, Guardian::VERSION))->render();
+        if (@file_put_contents($target, $html) === false) {
+            throw new \RuntimeException("Cannot write {$target}");
+        }
+        @chmod($target, 0640); // the report lists client addresses and request details
+        $this->line(sprintf('Wrote %s (%d events, %d active bans, last %d day(s)).', $target, count($events), count($bans), $days));
 
         return 0;
     }
