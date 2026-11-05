@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 namespace Guardian;
 
+use Guardian\Management\Policy\PolicyCompiler;
+use Guardian\Management\Policy\PolicyStore;
+
 /**
  * Immutable, validated configuration.
  *
  * User configuration is deep-merged over {@see Config::defaults()}. Lists (numerically
  * indexed arrays) are replaced, not merged, so a user can shrink a default list.
+ *
+ * A managed policy (written by `guardian policy` or the Guardian desktop app) is applied on top
+ * of the configuration file when it is loaded with {@see Config::fromFile()}. Its settings
+ * replace the file's, its list entries are added to the file's lists. A policy that cannot be
+ * loaded is ignored, and the file's configuration stays in force.
  */
 final class Config
 {
@@ -19,6 +27,9 @@ final class Config
     /** @var array<string, mixed> */
     private array $data;
 
+    /** @var array{revision: int, hash: string}|null the managed policy applied, if any */
+    private ?array $policy = null;
+
     /** @param array<string, mixed> $overrides */
     public function __construct(array $overrides = [])
     {
@@ -26,19 +37,69 @@ final class Config
         $this->validate();
     }
 
-    public static function fromFile(?string $file): self
+    /**
+     * Load a configuration file, and the installation's managed policy unless $managed is false
+     * or the file sets management.policy to false.
+     */
+    public static function fromFile(?string $file, bool $managed = true): self
     {
         if ($file === null || $file === '' || !is_file($file)) {
-            return new self();
-        }
-        $loaded = (static function (string $__file) {
-            return require $__file;
-        })($file);
-        if (!is_array($loaded)) {
-            throw new \UnexpectedValueException("Guardian config file must return an array: {$file}");
+            $config = new self();
+        } else {
+            $loaded = (static function (string $__file) {
+                return require $__file;
+            })($file);
+            if (!is_array($loaded)) {
+                throw new \UnexpectedValueException("Guardian config file must return an array: {$file}");
+            }
+            $config = new self($loaded);
         }
 
-        return new self($loaded);
+        return $managed && $config->bool('management.policy') ? $config->withManagedPolicy() : $config;
+    }
+
+    /**
+     * Apply the managed policy from the storage directory, if there is one. Never throws: a
+     * missing, unreadable or invalid policy leaves this configuration as it is.
+     */
+    public function withManagedPolicy(?int $now = null): self
+    {
+        try {
+            $compiled = PolicyStore::loadCompiled(PolicyStore::forConfig($this)->activeFile());
+
+            return $compiled === null ? $this : $this->withPolicy($compiled, $now);
+        } catch (\Throwable $e) {
+            error_log('[guardian] managed policy ignored: ' . $e->getMessage());
+
+            return $this;
+        }
+    }
+
+    /**
+     * Return a copy with a compiled policy overlay applied (see {@see PolicyCompiler}).
+     * $includeExpiring validates temporary entries regardless of their expiry.
+     *
+     * @param array<string, mixed> $compiled
+     */
+    public function withPolicy(array $compiled, ?int $now = null, bool $includeExpiring = false): self
+    {
+        if ($includeExpiring) {
+            foreach ((array) ($compiled['expiring'] ?? []) as $i => $e) {
+                $compiled['expiring'][$i]['expires'] = PHP_INT_MAX;
+            }
+        }
+        $copy = clone $this;
+        $copy->data = PolicyCompiler::apply($this->data, $compiled, $now ?? time());
+        $copy->validate();
+        $copy->policy = ['revision' => (int) ($compiled['revision'] ?? 0), 'hash' => (string) ($compiled['hash'] ?? '')];
+
+        return $copy;
+    }
+
+    /** @return array{revision: int, hash: string}|null the managed policy in force */
+    public function policy(): ?array
+    {
+        return $this->policy;
     }
 
     /**
@@ -276,6 +337,12 @@ final class Config
                 'level' => 'signal',      // action: only enforced decisions. signal: also suspicious-but-allowed.
                 'retention_days' => 14,
                 'php_error_log' => false, // mirror enforced decisions to error_log()
+            ],
+
+            // Managed policy (see docs/management.md).
+            'management' => [
+                'policy' => true,      // apply the managed policy written by `guardian policy` or the desktop app
+                'policy_dir' => null,  // null = <storage>/policy
             ],
         ];
     }
