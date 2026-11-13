@@ -9,6 +9,7 @@ composer.lock
 # Local configuration (may contain the HMAC secret)
 /config/guardian.php
 
+
 # Tooling caches
 /.phpunit.cache/
 /.phpunit.result.cache

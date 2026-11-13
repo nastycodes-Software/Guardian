@@ -11,6 +11,7 @@ use Guardian\Config;
 use Guardian\Engine;
 use Guardian\Guardian;
 use Guardian\Http\Request;
+use Guardian\Management\Audit\AuditTrail;
 use Guardian\Report\HtmlReport;
 use Guardian\Storage\MemoryStore;
 use Guardian\Storage\StoreFactory;
@@ -24,18 +25,18 @@ final class Application
     private const COMMANDS = [
         'install' => 'Create config/guardian.php and show how to enable Guardian [--mode=protect|monitor] [--storage=PATH] [--webroot=DIR --write-user-ini]',
         'status' => 'Show configuration, storage health and recent activity',
-        'check' => 'Explain the decision for a request: check "GET /path?x=1" [--header="Name: value"]... [--body=DATA] [--ip=IP]',
-        'bans' => 'List active bans',
+        'check' => 'Explain the decision for a request: check "GET /path?x=1" [--header="Name: value"]... [--body=DATA] [--ip=IP] [--json]',
+        'bans' => 'List active bans [--json]',
         'ban' => 'Ban a client: ban IP [SECONDS] [--reason=TEXT]',
         'unban' => 'Lift a ban and reset the threat score: unban IP',
-        'client' => 'Show the tracked state of a client: client IP',
-        'log' => 'Show recent events [--limit=N] [--action=block|ban|challenge|throttle|allow] [--ip=IP]',
-        'report' => 'Summarise events [--days=N] [--html=FILE for a self-contained HTML report]',
+        'client' => 'Show the tracked state of a client: client IP [--json]',
+        'log' => 'Show recent events [--limit=N] [--action=block|ban|challenge|throttle|allow] [--ip=IP] [--since=UNIX_TIME] [--json]',
+        'report' => 'Summarise events [--days=N] [--json] [--html=FILE for a self-contained HTML report, - for standard output]',
         'purge' => 'Delete expired state and old log files',
         'selftest' => 'Verify the installation and detection engine',
         'bench' => 'Measure per-request overhead [--iterations=N]',
         'version' => 'Print the version',
-    ];
+    ] + ManagementCommands::COMMANDS;
 
     /** @var resource */
     private $out;
@@ -60,21 +61,28 @@ final class Application
         $command = array_shift($args) ?? 'help';
 
         try {
+            $management = new ManagementCommands($this->configFile, fn (string $text): int => $this->line($text));
             $this->config = Config::fromFile($this->configFile);
 
             return match ($command) {
                 'install' => $this->install($opts),
                 'status' => $this->status(),
                 'check' => $this->check($args, $opts),
-                'bans' => $this->bans(),
+                'bans' => $this->bans(isset($opts['json'])),
                 'ban' => $this->ban($args, $opts),
                 'unban' => $this->unban($args),
-                'client' => $this->client($args),
+                'client' => $this->client($args, isset($opts['json'])),
                 'log' => $this->log($opts),
                 'report' => $this->report($opts),
                 'purge' => $this->purge(),
                 'selftest' => $this->selftest(),
                 'bench' => $this->bench($opts),
+                'policy' => $management->policy($args, $opts),
+                'audit' => $management->audit($args, $opts),
+                'health' => $management->health($opts),
+                'events' => $management->events($opts),
+                'clients' => $management->clients($opts),
+                'config' => $management->config($args),
                 'version', '--version', '-V' => $this->line('Guardian ' . Guardian::VERSION) ?: 0,
                 default => $this->help(),
             };
@@ -226,6 +234,22 @@ final class Application
         $request = Request::create($method, $uri, $headers, $body, [], is_string($opts['ip'] ?? null) ? $opts['ip'] : '203.0.113.10', $config);
         $decision = $engine->process($request);
         $analysis = $engine->lastAnalysis();
+        if (isset($opts['json'])) {
+            $this->json([
+                'action' => $decision->action->value,
+                'enforced' => $decision->enforced,
+                'allowed' => $decision->isAllowed(),
+                'reason' => $decision->reason,
+                'request_score' => round($decision->requestScore, 1),
+                'client_score' => round($decision->clientScore, 1),
+                'thresholds' => ['block' => $config->get('thresholds.block'), 'challenge' => $config->get('thresholds.challenge'), 'ban' => $config->get('thresholds.ban')],
+                'inputs' => $analysis?->inputCount,
+                'duration_ms' => $analysis === null ? null : round($analysis->durationMs, 3),
+                'signals' => array_map(static fn ($s) => ['id' => $s->id, 'score' => $s->score, 'message' => $s->message, 'location' => $s->location, 'evidence' => $s->evidence], $decision->signals),
+            ]);
+
+            return $decision->isAllowed() ? 0 : 2;
+        }
 
         $this->line(sprintf('Decision      : %s%s', strtoupper($decision->action->value), $decision->enforced ? '' : ' (monitor mode: not enforced)'));
         $this->line('Reason        : ' . $decision->reason);
@@ -245,14 +269,19 @@ final class Application
         return $decision->isAllowed() ? 0 : 2;
     }
 
-    private function bans(): int
+    private function bans(bool $json = false): int
     {
         $now = microtime(true);
         $rows = [];
         foreach (StoreFactory::create($this->config)->scan('c:') as $key => $state) {
             if (ClientTracker::isBanned($state, $now)) {
-                $rows[] = [substr($key, 2), (string) ($state['ip'] ?? ''), Engine::duration((int) ((float) $state['ban'] - $now)), (int) ($state['strikes'] ?? 0), (string) ($state['banReason'] ?? '')];
+                $rows[] = [substr($key, 2), (string) ($state['ip'] ?? ''), Engine::duration((int) ((float) $state['ban'] - $now)), (int) ($state['strikes'] ?? 0), (string) ($state['banReason'] ?? ''), (int) ((float) $state['ban'] - $now)];
             }
+        }
+        if ($json) {
+            usort($rows, static fn ($a, $b) => $b[5] <=> $a[5]);
+
+            return $this->json(array_map(static fn ($r) => ['client' => $r[0], 'ip' => $r[1], 'remaining' => $r[5], 'strikes' => $r[3], 'reason' => $r[4]], $rows));
         }
         if ($rows === []) {
             $this->line('No active bans.');
@@ -279,7 +308,9 @@ final class Application
             throw new \InvalidArgumentException('Usage: ban IP [SECONDS] [--reason=TEXT]');
         }
         $seconds = max(1, (int) ($args[1] ?? 3600));
-        $this->guardian()->engine()->ban($ip, $seconds, is_string($opts['reason'] ?? null) ? $opts['reason'] : 'manual ban');
+        $reason = is_string($opts['reason'] ?? null) ? $opts['reason'] : 'manual ban';
+        $this->guardian()->engine()->ban($ip, $seconds, $reason);
+        $this->audit('client.ban', $ip, ['seconds' => $seconds, 'reason' => $reason]);
         $this->line("Banned {$ip} for " . Engine::duration($seconds) . '.');
 
         return 0;
@@ -293,17 +324,40 @@ final class Application
             throw new \InvalidArgumentException('Usage: unban IP');
         }
         $ok = $this->guardian()->engine()->unban($ip);
+        if ($ok) {
+            $this->audit('client.unban', $ip);
+        }
         $this->line($ok ? "Lifted ban and reset threat score for {$ip}." : "No state found for {$ip}.");
 
         return $ok ? 0 : 1;
     }
 
     /** @param list<string> $args */
-    private function client(array $args): int
+    private function client(array $args, bool $json = false): int
     {
         $ip = $args[0] ?? '';
         $engine = $this->guardian()->engine();
         $state = $engine->clientState($ip);
+        if ($json) {
+            $now = microtime(true);
+
+            return $this->json($state === null ? ['client' => $ip, 'known' => false] : [
+                'client' => $engine->clientKey($ip),
+                'known' => true,
+                'score' => round((float) ($state['rep'] ?? 0), 1),
+                'requests' => (int) ($state['n'] ?? 0),
+                'blocked' => (int) ($state['blocked'] ?? 0),
+                'banned' => ClientTracker::isBanned($state, $now),
+                'ban_remaining' => ClientTracker::isBanned($state, $now) ? (int) ((float) $state['ban'] - $now) : 0,
+                'ban_reason' => (string) ($state['banReason'] ?? ''),
+                'strikes' => (int) ($state['strikes'] ?? 0),
+                'not_found' => round((float) ($state['nf'] ?? 0), 1),
+                'auth_failures' => round((float) ($state['af'] ?? 0), 1),
+                'categories' => array_keys((array) ($state['cats'] ?? [])),
+                'last_seen' => isset($state['last']) ? (int) $state['last'] : null,
+                'user_agent' => (string) ($state['ua'] ?? ''),
+            ]);
+        }
         if ($state === null) {
             $this->line("No state for {$ip} (never seen, or expired).");
 
@@ -334,15 +388,22 @@ final class Application
         $limit = max(1, (int) ($opts['limit'] ?? 30));
         $filterAction = is_string($opts['action'] ?? null) ? $opts['action'] : null;
         $filterIp = is_string($opts['ip'] ?? null) ? $opts['ip'] : null;
+        $since = is_string($opts['since'] ?? null) ? (int) $opts['since'] : null;
         $buffer = [];
         foreach ($this->guardian()->eventLog()->read(7) as $e) {
             if (($filterAction !== null && ($e['action'] ?? '') !== $filterAction) || ($filterIp !== null && ($e['ip'] ?? '') !== $filterIp)) {
+                continue;
+            }
+            if ($since !== null && strtotime((string) ($e['time'] ?? '')) <= $since) {
                 continue;
             }
             $buffer[] = $e;
             if (count($buffer) > $limit) {
                 array_shift($buffer);
             }
+        }
+        if (isset($opts['json'])) {
+            return $this->json($buffer);
         }
         foreach ($buffer as $e) {
             $sig = $e['signals'][0]['id'] ?? '';
@@ -374,11 +435,15 @@ final class Application
         if (isset($opts['html'])) {
             return $this->htmlReport($days, $opts['html']);
         }
-        $since = time() - $days * 86400;
-        $actions = $ips = $signals = $cats = [];
+        $now = time();
+        $since = $now - $days * 86400;
+        $actions = $ips = $signals = $cats = $timeline = [];
         $total = 0;
+        // Hourly buckets up to two days, daily ones beyond.
+        $bucket = $days <= 2 ? 3600 : 86400;
         foreach ($this->guardian()->eventLog()->read($days + 1) as $e) {
-            if (strtotime((string) $e['time']) < $since) {
+            $time = strtotime((string) $e['time']);
+            if ($time < $since) {
                 continue;
             }
             $total++;
@@ -389,6 +454,33 @@ final class Application
                 $signals[$s['id']] = ($signals[$s['id']] ?? 0) + 1;
                 $cats[$s['category']] = ($cats[$s['category']] ?? 0) + 1;
             }
+            $slot = (int) (intdiv((int) $time, $bucket) * $bucket);
+            $timeline[$slot][$e['action']] = ($timeline[$slot][$e['action']] ?? 0) + 1;
+        }
+        if (isset($opts['json'])) {
+            $top = static function (array $data): array {
+                arsort($data);
+
+                return array_map(static fn ($k, $v) => ['key' => (string) $k, 'count' => $v], array_keys(array_slice($data, 0, 15, true)), array_slice($data, 0, 15, true));
+            };
+            $series = [];
+            for ($slot = intdiv($since, $bucket) * $bucket; $slot <= $now; $slot += $bucket) {
+                $series[] = ['time' => $slot] + ($timeline[$slot] ?? []);
+            }
+
+            return $this->json([
+                'days' => $days,
+                'since' => $since,
+                'until' => $now,
+                'mode' => $this->config->mode(),
+                'total' => $total,
+                'actions' => $actions,
+                'categories' => $top($cats),
+                'signals' => $top($signals),
+                'clients' => $top($ips),
+                'bucket' => $bucket,
+                'timeline' => $series,
+            ]);
         }
         $this->line("Events in the last {$days} day(s): {$total}");
         foreach (['Actions' => $actions, 'Attack categories' => $cats, 'Top signals' => $signals, 'Top clients' => $ips] as $title => $data) {
@@ -443,6 +535,13 @@ final class Application
         };
 
         $html = (new HtmlReport($events, $bans, $site, $this->config->mode(), $days, $now, Guardian::VERSION))->render();
+        if ($target === '-') {
+            // For tools that fetch the report (the Guardian desktop app over SSH). Every logged
+            // value in it is escaped, so it passes no control characters to a terminal.
+            fwrite($this->out, $html);
+
+            return 0;
+        }
         if (@file_put_contents($target, $html) === false) {
             throw new \RuntimeException("Cannot write {$target}");
         }
@@ -575,9 +674,33 @@ final class Application
 
     // --------------------------------------------------------------------------------------
 
+    /**
+     * Record an administrative action in the installation's audit trail.
+     *
+     * @param array<string, mixed> $details
+     */
+    private function audit(string $action, string $target, array $details = []): void
+    {
+        try {
+            $user = getenv('USER') ?: getenv('USERNAME') ?: 'unknown';
+            AuditTrail::forConfig($this->config)->record('cli:' . preg_replace('/[^A-Za-z0-9._@-]/', '', (string) $user), $action, $target, $details);
+        } catch (\Throwable $e) {
+            fwrite(STDERR, 'Warning: could not write the audit trail: ' . $e->getMessage() . PHP_EOL);
+        }
+    }
+
     private function guardian(): Guardian
     {
         return Guardian::create($this->config);
+    }
+
+    /**
+     * Print JSON on one line. Non-ASCII and control characters are escaped, so the output passes
+     * the terminal filter unchanged; invalid UTF-8 from the event log is substituted.
+     */
+    private function json(mixed $data): int
+    {
+        return $this->line((string) json_encode($data, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
     }
 
     private function line(string $text): int
