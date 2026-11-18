@@ -183,3 +183,14 @@ Log files are JSON Lines (`guardian-YYYY-MM-DD.log.php`). Each record has `time`
 `action`, `enforced`, `mode`, `reason`, `ip`, `client`, `method`, `host`, `uri`, `ua`,
 `request_score`, `client_score`, `retry_after` and `signals`. Each signal has its id, category,
 score, message, input location and a truncated excerpt.
+
+## `management`
+
+| Key | Default | Description |
+|---|---|---|
+| `policy` | `true` | Apply the managed policy written by `guardian policy` (or the desktop app through it). `false` ignores it: the configuration file alone applies. |
+| `policy_dir` | `null` | `null` means `<storage>/policy`. |
+
+The managed policy is a validated, versioned layer on top of this file. It can change most of
+the options above, but never `mode: off`, `storage`, `secret`, `trusted_proxies`,
+`client_ip_header` or callable rules. See [management.md](management.md#managed-policy).

@@ -175,6 +175,33 @@ never serves its contents. Storage directories also get `.htaccess`, `web.config
 - **No dependencies.** Guardian runs inside every request of your application. Each dependency
   would add attack surface and version conflicts with the host application.
 
+## Management
+
+Managed policies, the audit trail and the JSON interface are built around one rule: **nothing of
+the management plane is in the request path.**
+
+```
+            config file ─┐
+                         ├─► Config ─► Engine ─► decision          (every request, in-process)
+  <storage>/policy/active.php ┘
+        ▲                                   │
+        │ writes (validated, versioned)     ▼ appends
+  guardian policy (CLI, scripts,      <storage>/log, audit/      (read by guardian events,
+  the desktop app over SSH)                                        log, report, audit)
+```
+
+- **Managed policy.** `Config::fromFile()` applies `<storage>/policy/active.php`, a compiled
+  overlay, on top of the configuration file (settings replace, lists append, weights merge;
+  expired entries are skipped). Writers validate a policy by loading a configuration with it
+  before saving it atomically, and an overlay that fails to load is ignored. `PolicyDocument`
+  defines what a policy may contain, `PolicyCompiler` turns it into the overlay, `PolicyStore`
+  keeps revisions.
+- **Following the event log.** `EventReader` reads the daily log files from a cursor of file and
+  offset, so a poller (`guardian events`) never reads a line twice or half.
+- **One code path.** `Installation` is an installation as its administrators see it; every CLI
+  command goes through it, so every change records the same audit entries and applies the same
+  validation. Tools such as the desktop app use the CLI and nothing else.
+
 ## Code map
 
 | Path | Responsibility |
@@ -191,4 +218,8 @@ never serves its contents. Storage directories also get `.htaccess`, `web.config
 | `src/Storage/` | SQLite, file, APCu and memory stores |
 | `src/Logging/EventLog.php` | JSONL events, rotation |
 | `src/Hardening/` | Response headers, session settings |
-| `src/Cli/` | `bin/guardian` |
+| `src/Cli/` | `bin/guardian`; `ManagementCommands` for `policy`, `audit`, `health`, `events`, `clients` and `config` |
+| `src/Report/` | Self-contained HTML report |
+| `src/Management/Policy/` | Managed policy: schema and validation, compiler, versioned store |
+| `src/Management/Audit/`, `Events/` | Installation audit trail; incremental event log reader |
+| `src/Management/Installation.php`, `Health.php` | One installation as its administrators see it: state, clients, bans, policy, configuration layers, health |

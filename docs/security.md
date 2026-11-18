@@ -61,6 +61,25 @@ paths, from the relevant signal groups, and ideally only for authenticated admin
 non-downloadable `.php` files with an exit preamble, a secret-derived SQLite file name), but
 storage outside the web root is strictly better.
 
+## Management
+
+- **Request path.** Nothing of the management plane is in it. Guardian reads its managed policy
+  from a local file with its configuration; an unreadable or invalid policy is ignored (and
+  logged), never fatal.
+- **What a policy can do.** It can tune Guardian within its range: thresholds, mode `protect` or
+  `monitor`, lists, narrow exceptions, virtual patches, weights. It cannot switch Guardian off,
+  change storage, the secret or trusted proxies, add code, or add an exception for every signal;
+  those stay in the configuration file. Whoever can run `guardian policy` can still weaken
+  protection within that range, for example with `monitor` mode or allow-list entries.
+- **Remote administration.** Guardian has no network interface of its own for administration.
+  Tools such as the desktop app use SSH and the CLI, so access is exactly SSH access to the
+  server, with its keys, users and logging.
+- **Output.** JSON output escapes every non-ASCII and control character, and text output
+  neutralises terminal control sequences, because much of what Guardian prints comes from
+  attackers. The secret is never printed (`config` redacts it).
+- **Audit.** Changes are recorded in a hash-chained audit trail. It makes tampering detectable,
+  not impossible, for someone with write access to the files; ship it elsewhere if you need that.
+
 ## Known limitations
 
 - **Guardian only sees requests that reach PHP.** Static files, web server errors and requests

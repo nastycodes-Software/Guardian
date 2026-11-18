@@ -43,10 +43,28 @@ The first release.
   - `create()`, `handle()` and `observe()` for adapters
 - CLI commands: `install`, `status`, `check`, `bans`, `ban`, `unban`, `client`, `log`,
   `report`, `purge`, `selftest` and `bench`.
+- `report --html=FILE`: the event log of up to 31 days as one self-contained HTML page.
+- Managed policy: a validated, versioned layer of settings, lists, exceptions, virtual patches and
+  weights on top of the configuration file, with expiring entries, history and rollback. Edited
+  with `guardian policy`; ignored (and logged) when invalid; disabled
+  with `management.policy: false`. It cannot switch Guardian off or change storage, secrets or
+  trusted proxies.
+- Tamper-evident audit trail per installation (`guardian audit`, `guardian audit verify`). `ban`,
+  `unban` and policy changes are recorded with who made them.
+- `guardian health`: health checks for monitoring.
+- `--json` for `health`, `report`, `log`, `bans`, `client`, `check`, `policy show|history`,
+  `audit` and `audit verify`; new `events` (follow the event log with a cursor), `clients`,
+  `config` (configuration by layer, secret redacted), `config validate FILE` and `policy schema`;
+  `report --html=-` writes the HTML report to standard output. JSON is printed on one line with
+  every non-ASCII and control character escaped.
+- A release layout (`releases/`, `current`, links for `guardian.php` and `bin`) for updates and
+  rollback without a gap, documented in `docs/management.md`.
 - Tests:
   - unit tests
   - attack and benign corpora, including a held-out set
   - end-to-end tests against PHP's built-in server
+  - managed policy (validation, limits, expiry, rollback, invalid overlays), audit trail
+    tampering and the JSON interface
   - PHPStan level 6 for PHP 8.1–8.5
 
 ### Security

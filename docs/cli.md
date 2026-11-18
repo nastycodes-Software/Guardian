@@ -24,6 +24,15 @@ with access to the storage directory, so it sees the same state.
 | `purge` | Delete expired state and log files older than `log.retention_days`. |
 | `bench [--iterations=N]` | Measure per-request overhead for typical requests with each available store. |
 | `version` | Print the version. |
+| `policy show\|set\|unset\|allow\|deny\|unlist\|export\|import\|validate\|history\|rollback\|clear` | Edit the managed policy. See below. |
+| `audit [--limit=N]`, `audit verify` | Show the installation's audit trail, or check its hash chain (exit code 2 when it was tampered with). |
+| `health [--json]` | Health checks: storage and disk space, event log, PHP support, mode, fail-open, proxies, managed policy. Exit code 2 when a check fails. |
+| `events [--cursor=FILE:OFFSET\|start\|end] [--limit=N]` | New events after a cursor, as JSON, with the next cursor. Poll it to follow the log. |
+| `clients [--banned] [--search=TEXT] [--limit=N]` | Tracked clients as JSON, banned and most threatening first. |
+| `config`, `config validate FILE` | The configuration by layer as JSON (secret redacted); check a configuration file, with the managed policy, before using it. |
+
+`ban` and `unban`, and every `policy` change, are recorded in the installation's audit trail
+with the operating-system user who ran them.
 
 ## Examples
 
@@ -61,3 +70,28 @@ back to system fonts otherwise.
 The report lists client addresses and request details, so the file is written with mode `0640`.
 Run the command as the web server's user, like every other command that reads the storage, and
 copy the file somewhere you can download it from. Do not put it in a web root.
+
+## Managed policy
+
+```sh
+php bin/guardian policy show [--json]
+php bin/guardian policy set thresholds.block 90        # without a valid key, lists all keys
+php bin/guardian policy unset thresholds.block
+php bin/guardian policy deny ip 198.51.100.0/24 --expires=7d --note="scanner range"
+php bin/guardian policy allow path '#^/webhooks/#'      # ip, path or ua
+php bin/guardian policy unlist deny.ips 198.51.100.0/24
+php bin/guardian policy export [FILE] | import FILE | validate FILE
+php bin/guardian policy history
+php bin/guardian policy rollback REVISION
+php bin/guardian policy clear
+```
+
+Changes take effect with the next request. See [management.md](management.md#managed-policy).
+
+## JSON output
+
+`--json` on `health`, `report`, `log`, `bans`, `client`, `check`, `policy show`, `policy history`,
+`audit` and `audit verify` (and always for `events`, `clients`, `config` and `policy schema`)
+prints one line of JSON with every non-ASCII and control character escaped. `report --html=-`
+writes the HTML report to standard output. The fields are listed in
+[management.md](management.md#json-interface).
